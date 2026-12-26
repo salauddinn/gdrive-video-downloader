@@ -132,6 +132,7 @@ function isAllowedStream(url) {
   const { protocol, hostname } = new URL(url);
   return protocol === 'https:' && (
     hostname === 'drive.google.com' || hostname === 'youtube.googleapis.com' ||
+    /(^|\.)c\.drive\.google\.com$/.test(hostname) ||
     /(^|\.)(googlevideo|googleusercontent)\.com$/.test(hostname)
   );
 }
@@ -177,7 +178,14 @@ chrome.webRequest.onBeforeRequest.addListener(
       logDebug('Videoplayback request detected:', { ...meta, removedParams: cleaned.removedParams });
 
       const current = await getStoredStreams();
-      const next = current.tabId === tabId ? current : { ...createEmptyStreams(), tabId };
+      // A Drive tab can switch files before the delayed filename message arrives.
+      // Compare playback IDs when available, including for same-named previews.
+      const mediaId = new URL(url).searchParams.get('id');
+      const switchedMedia = mediaId && current.mediaId && current.mediaId !== mediaId;
+      const next = current.tabId === tabId && !switchedMedia
+        ? current
+        : { ...createEmptyStreams(), tabId };
+      if (mediaId) next.mediaId = mediaId;
       const kind = classification.kind === 'audio' ? 'audio' : 'video';
       const source = next[kind + 'Source'];
       if (classification.kind === 'unknown' && next.video && source && source !== 'none') return;
@@ -321,10 +329,13 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     const tabId = sender.tab?.id;
 
     enqueueStreamUpdate((currentData) => {
-      if (currentData.tabId !== tabId) {
+      // Preserve streams captured before the first real filename was available.
+      const changedName = safeName !== 'gdrive-video' &&
+        currentData.filename !== 'gdrive-video' && safeName !== currentData.filename;
+      if (currentData.tabId !== tabId || changedName) {
         return { updated: true, data: { ...createEmptyStreams(), tabId, filename: safeName } };
       }
-      if (currentData.filename === safeName) {
+      if (currentData.filename === safeName || safeName === 'gdrive-video') {
         return { updated: false, data: currentData };
       }
       return {

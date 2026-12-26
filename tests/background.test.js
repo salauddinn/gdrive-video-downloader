@@ -325,3 +325,35 @@ test('a failed storage read cannot overwrite a saved stream', async () => {
   h.chrome.storage.local.get = get;
   assert.equal((await h.sendMessage({ action: 'getStreams' })).response.streams.filename, 'saved');
 });
+
+test('Drive CDN subdomains match the manifest and capture rules without accepting lookalikes', async () => {
+  const h = createBackgroundHarness();
+  assert.ok(h.chrome.runtime.getManifest().host_permissions.includes('https://*.c.drive.google.com/*'));
+  const url = 'https://rr1.c.drive.google.com/videoplayback?itag=137';
+  h.listeners.onBeforeRequest({ url });
+  h.listeners.onBeforeRequest({ url: url.replace('rr1.c.', 'rr1.fakec.') });
+  assert.equal((await h.sendMessage({ action: 'getStreams' })).response.streams.video, url);
+});
+
+test('switching media IDs in one tab drops old audio before the next filename arrives', async () => {
+  const h = createBackgroundHarness();
+  const base = 'https://rr.googlevideo.com/videoplayback?';
+  h.listeners.onBeforeRequest({ url: base + 'id=A&itag=140' });
+  await h.sendMessage({ action: 'updateFilename', filename: 'first' });
+  assert.ok((await h.sendMessage({ action: 'getStreams' })).response.streams.audio);
+  h.listeners.onBeforeRequest({ url: base + 'id=B&itag=137' });
+  assert.equal((await h.sendMessage({ action: 'downloadAudio' })).response.success, false);
+  await h.sendMessage({ action: 'updateFilename', filename: 'second' });
+  h.listeners.onBeforeRequest({ url: base + 'id=B&itag=140' });
+  const { streams } = (await h.sendMessage({ action: 'getStreams' })).response;
+  assert.equal(streams.filename, 'second');
+  assert.ok(streams.video && streams.audio);
+});
+
+test('a changed known filename clears the previous pair when there is no media ID', async () => {
+  const h = createBackgroundHarness();
+  await h.sendMessage({ action: 'updateFilename', filename: 'first' });
+  h.listeners.onBeforeRequest({ url: 'https://rr.googlevideo.com/videoplayback?itag=140' });
+  await h.sendMessage({ action: 'updateFilename', filename: 'second' });
+  assert.equal((await h.sendMessage({ action: 'downloadAudio' })).response.success, false);
+});

@@ -10,6 +10,7 @@
   ],
   "host_permissions": [
     "https://drive.google.com/*",
+    "https://*.c.drive.google.com/*",
     "https://youtube.googleapis.com/*",
     "https://*.googlevideo.com/*",
     "https://*.googleusercontent.com/*"

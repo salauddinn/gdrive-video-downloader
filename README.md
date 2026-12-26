@@ -170,7 +170,7 @@ The extension now includes extensive console logging:
 - **webRequest** observes media requests without changing them.
 - **downloads** starts downloads and checks interruptions.
 - **storage** saves stream links and preferences locally.
-- **Host access** covers `drive.google.com`, `youtube.googleapis.com`, `*.googlevideo.com` and `*.googleusercontent.com` over HTTPS.
+- **Host access** covers `drive.google.com`, `youtube.googleapis.com`, `*.c.drive.google.com`, `*.googlevideo.com` and `*.googleusercontent.com` over HTTPS.
 
 ## Development
 
