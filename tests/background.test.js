@@ -22,6 +22,7 @@ function createBackgroundHarness() {
     runtime: {
       id: 'test-ext-id',
       getManifest: () => require('../manifest.json'),
+      getURL: file => 'chrome-extension://test-ext-id/' + file,
       lastError: null,
       onMessage: {
         addListener(fn) {
@@ -57,6 +58,10 @@ function createBackgroundHarness() {
           return Promise.resolve();
         }
       }
+    },
+    permissions: {
+      getAll: async () => ({ origins: [] }),
+      onRemoved: { addListener(fn) { listeners.onRemoved = fn; } }
     },
     webRequest: {
       onBeforeRequest: {
@@ -460,4 +465,45 @@ test('unknown requests without an ID cannot displace confirmed tracks', async ()
   const {streams} = (await h.sendMessage({action: 'getStreams'})).response;
   assert.ok(streams.audio && streams.video);
   assert.equal(streams.mediaId, 'A');
+});
+
+test('a granted custom host works only in Drive and revocation clears captured tracks', async () => {
+  const h = createBackgroundHarness();
+  const grant = 'https://cdn.example.org/*';
+  const url = 'https://cdn.example.org/videoplayback?itag=137';
+  h.chrome.permissions.getAll = async () => ({ origins: [grant] });
+  h.listeners.onBeforeRequest({url, tabId: 99});
+  h.listeners.onBeforeRequest({url: url.replace('cdn.', 'other.cdn.')});
+  assert.equal((await h.sendMessage({action: 'getStreams'})).response.streams.video, null);
+  h.listeners.onBeforeRequest({url});
+  assert.equal((await h.sendMessage({action: 'downloadVideo'})).response.success, true);
+  h.chrome.permissions.getAll = async () => ({ origins: [] });
+  assert.equal((await h.sendMessage({action: 'openVideoTab'})).response.success, false);
+  h.listeners.onRemoved({origins: [grant]});
+  assert.equal((await h.sendMessage({action: 'getStreams'})).response.streams.video, null);
+  assert.equal(h.downloads.length, 1);
+});
+
+test('only the popup can start a link download, targeting the new tab and clicking once', async () => {
+  const h = createBackgroundHarness();
+  const messages = [];
+  h.chrome.tabs.create = async ({ url }) => {
+    assert.equal(url, 'https://drive.google.com/file/d/abc/view');
+    return { id: 51 };
+  };
+  h.chrome.tabs.sendMessage = async (id, msg, options) => {
+    assert.equal(id, 51);
+    assert.equal(options.frameId, 0);
+    assert.equal(msg.fileId, 'abc');
+    messages.push(msg.action);
+    if (msg.action === 'downloadOriginal') throw new Error('lost reply');
+    return { success: true };
+  };
+  const request = {action: 'downloadDriveLink', link: 'https://drive.google.com/open?id=abc'};
+  assert.equal((await h.sendMessage(request)).response.success, false);
+  assert.equal(messages.length, 0);
+  const result = await new Promise(resolve => h.listeners.onMessage(request,
+    {url: h.chrome.runtime.getURL('popup.html')}, resolve));
+  assert.equal(result.success, false);
+  assert.deepEqual(messages, ['checkOriginal', 'downloadOriginal']);
 });

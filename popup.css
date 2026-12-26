@@ -457,3 +457,15 @@ main {
   padding: 3px 8px;
   border-radius: 4px;
 }
+
+.link-tools { margin-bottom: 16px; line-height: 1.45; }
+.link-tools label, .link-tools summary { font-weight: 600; }
+.link-tools summary { cursor: pointer; color: #484698; margin: 10px 0 5px; }
+.link-tools small { display: block; color: #555; }
+.entry-row { display: flex; align-items: center; gap: 8px; margin: 7px 0; }
+.entry-row input { min-width: 0; flex: 1; border: 1px solid #bbb; padding: 9px; border-radius: 6px; }
+.entry-row .btn { width: auto; flex: none; }
+.entry-row span { flex: 1; overflow-wrap: anywhere; }
+.link-tools [role="status"] { font-size: 13px; color: #504197; }
+#domains { border-top: 1px solid #eee; margin-top: 10px; }
+#default-hosts { white-space: pre-line; font-size: 12px; }

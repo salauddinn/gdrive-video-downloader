@@ -3,7 +3,14 @@
 > [!WARNING]
 > **Legal Disclaimer:** This tool is provided strictly for educational purposes and personal use. Users are entirely responsible for ensuring they have the legal right to download any content and must comply with Google Drive's Terms of Service. The creator of this repository assumes no liability for how this tool is used, nor any consequences resulting from its use.
 
-**Version 1.5.0** · Download [gdrive-video-downloader-v1.5.0.zip](https://github.com/salauddinn/gdrive-video-downloader/releases/download/v1.5.0/gdrive-video-downloader-v1.5.0.zip)
+**Stable release 1.5.0** · Download [gdrive-video-downloader-v1.5.0.zip](https://github.com/salauddinn/gdrive-video-downloader/releases/download/v1.5.0/gdrive-video-downloader-v1.5.0.zip)
+
+## Version 1.6.0 preview
+
+Load this branch unpacked to try these features. The stable 1.5.0 ZIP does not include them.
+
+- **Download from a Drive link** accepts HTTPS Drive file links such as `https://drive.google.com/file/d/FILE_ID/view` and `https://drive.google.com/open?id=FILE_ID`. Press **Download** to open the file in a new tab. The extension looks for Drive’s enabled Download button for up to 15 seconds and clicks it once. Complete any Drive prompts. If you need to sign in or the control is unavailable, use the opened tab. Folder links and non-Drive URLs are rejected.
+- **Streaming domains** lets you add a trusted HTTPS media hostname. Paste a domain or URL, select **Add domain**, and review the exact host in Chrome’s permission prompt. The setting discards paths and query strings. Select **Remove** to revoke one grant or **Restore defaults** to remove all custom grants. Built-in hosts remain available.
 
 ## Overview
 
@@ -18,7 +25,7 @@ Play a video in Google Drive to see the available download options. For framed p
 
 ## Security & Privacy Notice
 
-The extension observes HTTPS playback requests on Drive, the embedded player and Google media hosts. It checks that the top-level tab is on Drive before saving a stream. It stores the latest stream URLs, filename and preferences locally. Use **Clear Streams** to remove saved links. Treat copied links as sensitive because they can contain temporary access tokens.
+The extension observes HTTPS playback requests on Drive, the embedded player and Google media hosts, plus any custom hosts you approve. It checks that the top-level tab is on Drive before saving a stream. It stores the latest stream URLs, filename and preferences locally. Use **Clear Streams** to remove saved links. Treat copied links as sensitive because they can contain temporary access tokens.
 
 ## Installation
 
@@ -90,7 +97,7 @@ This extension uses a **network-based detection strategy** for maximum reliabili
    - Pings the service worker to ensure it's active
 
 2. **Background Service Worker**:
-   - Observes requests on the Google hosts listed in the manifest
+   - Checks the built-in hosts and exact optional domain permissions
    - Filters and intercepts only HTTPS requests whose path ends in `/videoplayback`
    - Classifies streams using `mime` (including URL-encoded `mime%3D` and uppercase variants) with an `itag` fallback when `mime` is absent
    - Automatically strips unsigned `range`, `bytestart`, and `byteend` query parameters without dropping trailing signed parameters
@@ -167,7 +174,7 @@ The extension now includes extensive console logging:
 - The popup keeps one stream pair. Play one video at a time and clear old streams before switching files. A muxed file can already contain audio.
 - To avoid mixing files, a change in playback ID clears the previous tracks. If only one track has an ID, the popup keeps only the latest track.
 - Some previews use POST, framed SABR/UMP data or signed byte ranges. A normal download may fail or save only part of the file. Check duration and playback after Chrome finishes.
-- A new media host outside the manifest requires a permission update. Report the hostname only.
+- Custom domains only support HTTPS playback requests in Drive tabs. They do not give access to files or enable downloads from other websites.
 
 ## Permissions Explained
 
@@ -175,6 +182,7 @@ The extension now includes extensive console logging:
 - **downloads** starts downloads and checks interruptions.
 - **storage** saves stream links and preferences locally.
 - **Host access** covers `drive.google.com`, `youtube.googleapis.com`, `*.c.drive.google.com`, `*.googlevideo.com` and `*.googleusercontent.com` over HTTPS.
+- **Optional host access** lets Chrome grant individual HTTPS hosts at your request. No additional sites are granted at installation.
 
 ## Development
 
