@@ -20,7 +20,7 @@ Steps to reproduce the behavior:
 A clear and concise description of what you expected to happen.
 
 **Screenshots**
-If applicable, add screenshots to help explain your problem.
+Hide filenames, account details, cookies and signed URLs. Share only the redacted request summary from Show Debug.
 
 **Environment:**
  - OS: [e.g. Mac, Windows]

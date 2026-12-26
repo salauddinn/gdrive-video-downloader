@@ -1,5 +1,7 @@
 // State tracking
 let videoPlayerOpen = false;
+let filenameTimer;
+let viewerOpenedAt;
 let detectionEnabled = true;
 
 shouldLog().then(debugMode => {
@@ -48,7 +50,7 @@ function extractFilename() {
     if (displayingElement) {
       const ariaLabel = displayingElement.getAttribute('aria-label');
       if (ariaLabel) {
-        const match = ariaLabel.match(/Displaying\s+(.+?)(?:\s+online|\.|$)/);
+        const match = ariaLabel.match(/Displaying\s+(.+?)(?:\s+online|\.{3}|\.(?:mp4|mkv|avi|mov|webm|flv|m4v)(?:\b|$)|$)/i);
         if (match && match[1]) {
           filename = match[1];
           method = 'aria-label (Displaying...)';
@@ -199,7 +201,7 @@ async function shouldLog() {
   }
 }
 
-function notifyVideoPlayerOpened() {
+function notifyVideoPlayerOpened(openedAt) {
   try {
     shouldLog().then(debugMode => {
       if (debugMode) {
@@ -225,6 +227,7 @@ function notifyVideoPlayerOpened() {
       try {
         chrome.runtime.sendMessage({
           action: 'updateFilename',
+          openedAt,
           filename: filename
         }, (response) => {
           if (chrome.runtime.lastError) {
@@ -260,10 +263,13 @@ function checkVideoPlayerState() {
     const viewer = document.querySelector('div[role="dialog"][aria-label="Showing viewer."]');
     const videoPlayer = document.querySelector('section[aria-label="Video Player"]');
 
-    const isPlayerOpen = viewer && videoPlayer && viewer.getAttribute('aria-hidden') !== "true";
+    const embed = document.querySelector('iframe[src^="https://youtube.googleapis.com/embed/"]');
+    const isPlayerOpen = Boolean((embed || (viewer && videoPlayer)) && viewer?.getAttribute('aria-hidden') !== 'true');
 
     if (isPlayerOpen !== videoPlayerOpen) {
+      clearTimeout(filenameTimer);
       videoPlayerOpen = isPlayerOpen;
+      viewerOpenedAt = isPlayerOpen ? Date.now() : undefined;
 
       if (isPlayerOpen) {
         shouldLog().then(debugMode => {
@@ -276,9 +282,10 @@ function checkVideoPlayerState() {
         });
 
         if (detectionEnabled) {
-          setTimeout(() => {
+          const openedAt = viewerOpenedAt;
+          filenameTimer = setTimeout(() => {
             try {
-              notifyVideoPlayerOpened();
+              if (videoPlayerOpen && detectionEnabled) notifyVideoPlayerOpened(openedAt);
             } catch (e) {
               shouldLog().then(debugMode => {
                 if (debugMode) {
@@ -328,6 +335,8 @@ const observer = new MutationObserver(() => {
 if (document.body) {
   observer.observe(document.body, {
     childList: true,
+    attributes: true,
+    attributeFilter: ['aria-hidden', 'src'],
     subtree: true
   });
 } else {
@@ -336,6 +345,8 @@ if (document.body) {
     if (document.body) {
       observer.observe(document.body, {
         childList: true,
+        attributes: true,
+        attributeFilter: ['aria-hidden', 'src'],
         subtree: true
       });
       shouldLog().then(debugMode => {
@@ -352,6 +363,9 @@ shouldLog().then(debugMode => {
     console.log('[GDrive Content] Scheduling initial state check');
   }
 });
+
+// Detect an already-mounted player before the delayed fallback checks.
+checkVideoPlayerState();
 
 // Initial checks
 setTimeout(() => {
@@ -396,7 +410,30 @@ shouldLog().then(debugMode => {
   }
 });
 
+// Delegate to the Drive viewer so its permission checks, confirmation
+// dialogs and original filename remain in effect. Never guess a download URL.
+function driveDownloadControl(fileId) {
+  const activeId = location.pathname.match(/\/file\/d\/([^/]+)/)?.[1] || null;
+  if (activeId !== fileId) return null;
+  const scope = activeId ? document : document.querySelector('[role="dialog"][aria-label="Showing viewer."]');
+  if (!scope || (!activeId && !videoPlayerOpen)) return null;
+  const matches = [...scope.querySelectorAll('button, [role="button"], a[download]')].filter(button => {
+    if (button.disabled || button.closest('[aria-disabled="true"], [aria-hidden="true"], [inert]') ||
+        !button.checkVisibility({ visibilityProperty: true, opacityProperty: true }) ||
+        !button.getClientRects().length) return false;
+    return ['aria-label', 'data-tooltip', 'title'].some(attr =>
+      /^download(?:\s*\([^)]*\))?$/i.test(button.getAttribute(attr)?.trim() || ''));
+  });
+  return matches.length === 1 ? matches[0] : null;
+}
+
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+  if (request.action === 'downloadOriginal' || request.action === 'checkOriginal') {
+    const control = driveDownloadControl(request.fileId);
+    if (control && request.action === 'downloadOriginal') control.click();
+    sendResponse({ success: Boolean(control) });
+    return false;
+  }
   if (request.action === 'manualDetect') {
     shouldLog().then(debugMode => {
       if (debugMode) {
@@ -404,7 +441,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       }
     });
     try {
-      notifyVideoPlayerOpened();
+      notifyVideoPlayerOpened(viewerOpenedAt);
       sendResponse({ success: true });
     } catch (e) {
       shouldLog().then(debugMode => {

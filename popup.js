@@ -8,6 +8,10 @@ async function shouldLog() {
 }
 
 const elements = {
+  originalSection: document.getElementById('original-section'),
+  originalInfo: document.getElementById('original-info'),
+  downloadOriginal: document.getElementById('download-original'),
+  trackSection: document.getElementById('track-section'),
   filename: document.getElementById('filename'),
   timestamp: document.getElementById('timestamp'),
   monitoringIcon: document.getElementById('monitoring-icon'),
@@ -43,6 +47,7 @@ const elements = {
   debugVideos: document.getElementById('debug-videos'),
   debugAudios: document.getElementById('debug-audios'),
   debugActivity: document.getElementById('debug-activity'),
+  debugRequest: document.getElementById('debug-request'),
   debugError: document.getElementById('debug-error'),
   debugErrorItem: document.getElementById('debug-error-item'),
   testConnection: document.getElementById('test-connection'),
@@ -82,6 +87,39 @@ function formatTimestamp(timestamp) {
   }
 }
 
+let originalTarget;
+
+async function updateOriginal(streams) {
+  const target = streams.originalOnly ? { tabId: streams.tabId, fileId: streams.fileId } : null;
+  originalTarget = target;
+  elements.originalSection.hidden = !target;
+  elements.trackSection.style.display = target ? 'none' : '';
+  elements.downloadOriginal.disabled = true;
+  if (!target) return;
+  elements.originalInfo.textContent = 'Checking Drive download availability…';
+  const result = await chrome.tabs.sendMessage(target.tabId, {
+    action: 'checkOriginal', fileId: target.fileId
+  }, { frameId: 0 }).catch(() => null);
+  if (target !== originalTarget) return;
+  elements.downloadOriginal.disabled = !result?.success;
+  elements.originalInfo.textContent = result?.success
+    ? 'Drive uses framed playback. Download the original file with audio and video together.'
+    : 'No enabled Drive download button found. Open the file in Drive and check download permissions.';
+}
+
+elements.downloadOriginal.addEventListener('click', async () => {
+  const target = originalTarget;
+  if (!target) return;
+  elements.downloadOriginal.disabled = true;
+  const result = await chrome.tabs.sendMessage(target.tabId, {
+    action: 'downloadOriginal', fileId: target.fileId
+  }, { frameId: 0 }).catch(() => null);
+  if (target !== originalTarget) return;
+  elements.downloadOriginal.disabled = !result?.success;
+  showMessage(result?.success ? 'Download requested. Check Drive for prompts and Chrome for completion.'
+    : 'Drive download unavailable. Refresh the preview.', result?.success ? 'info' : 'error');
+});
+
 function updateUI(streams) {
   if (!streams) {
     streams = {
@@ -94,6 +132,7 @@ function updateUI(streams) {
     };
   }
 
+  updateOriginal(streams);
   elements.filename.textContent = streams.filename || '-';
   elements.timestamp.textContent = formatTimestamp(streams.timestamp);
 
@@ -129,35 +168,45 @@ function updateUI(streams) {
   }
 }
 
+function formatCleanedStatus(removedParams, warning) {
+  let text = 'Original URL';
+  let className = 'url-status-original';
+
+  if (Array.isArray(removedParams) && removedParams.length > 0) {
+    text = `✓ Cleaned (removed ${removedParams.join(', ')})`;
+    className = 'url-status-cleaned';
+  }
+
+  if (warning) {
+    text = `${text} — ⚠ ${warning}`;
+  }
+
+  return { text, className };
+}
+
 function updateURLPreview(streams) {
   if (streams.video) {
     elements.videoUrlItem.style.display = 'block';
-    const preview = streams.video.substring(0, 100) + '...';
-    elements.videoUrlText.textContent = preview;
-
-    if (streams.videoOriginal && streams.videoOriginal !== streams.video) {
-      elements.videoUrlStatus.textContent = '✓ Cleaned (removed &range=)';
-      elements.videoUrlStatus.className = 'url-status-cleaned';
-    } else {
-      elements.videoUrlStatus.textContent = 'Original URL';
-      elements.videoUrlStatus.className = 'url-status-original';
-    }
+    elements.videoUrlText.textContent = streams.video.split(/[?#]/, 1)[0];
+    const removed = Array.isArray(streams.videoRemovedParams) && streams.videoRemovedParams.length > 0
+      ? streams.videoRemovedParams
+      : (streams.videoOriginal && streams.videoOriginal !== streams.video ? ['range'] : []);
+    const status = formatCleanedStatus(removed, streams.videoWarning);
+    elements.videoUrlStatus.textContent = status.text;
+    elements.videoUrlStatus.className = status.className;
   } else {
     elements.videoUrlItem.style.display = 'none';
   }
 
   if (streams.audio) {
     elements.audioUrlItem.style.display = 'block';
-    const preview = streams.audio.substring(0, 100) + '...';
-    elements.audioUrlText.textContent = preview;
-
-    if (streams.audioOriginal && streams.audioOriginal !== streams.audio) {
-      elements.audioUrlStatus.textContent = '✓ Cleaned (removed &range=)';
-      elements.audioUrlStatus.className = 'url-status-cleaned';
-    } else {
-      elements.audioUrlStatus.textContent = 'Original URL';
-      elements.audioUrlStatus.className = 'url-status-original';
-    }
+    elements.audioUrlText.textContent = streams.audio.split(/[?#]/, 1)[0];
+    const removed = Array.isArray(streams.audioRemovedParams) && streams.audioRemovedParams.length > 0
+      ? streams.audioRemovedParams
+      : (streams.audioOriginal && streams.audioOriginal !== streams.audio ? ['range'] : []);
+    const status = formatCleanedStatus(removed, streams.audioWarning);
+    elements.audioUrlStatus.textContent = status.text;
+    elements.audioUrlStatus.className = status.className;
   } else {
     elements.audioUrlItem.style.display = 'none';
   }
@@ -179,7 +228,7 @@ function formatUptime(ms) {
 
 function updateMonitoringStatus() {
   chrome.runtime.sendMessage({ action: 'ping' }, (response) => {
-    if (response && response.success && response.monitoring) {
+    if (!chrome.runtime.lastError && response && response.success && response.monitoring) {
       const mon = response.monitoring;
 
       elements.monitoringRequests.textContent = mon.totalRequests;
@@ -205,7 +254,7 @@ function updateMonitoringStatus() {
 
 function updateDebugInfo() {
   chrome.runtime.sendMessage({ action: 'ping' }, (response) => {
-    if (response && response.success) {
+    if (!chrome.runtime.lastError && response && response.success) {
       elements.debugSwStatus.textContent = 'Active';
       elements.debugSwStatus.className = 'debug-value active';
     } else {
@@ -215,7 +264,7 @@ function updateDebugInfo() {
   });
 
   chrome.runtime.sendMessage({ action: 'getDiagnostics' }, (response) => {
-    if (response && response.success && response.diagnostics) {
+    if (!chrome.runtime.lastError && response && response.success && response.diagnostics) {
       const diag = response.diagnostics;
 
       elements.debugUptime.textContent = formatUptime(diag.uptime);
@@ -224,6 +273,9 @@ function updateDebugInfo() {
       elements.debugAudios.textContent = diag.audioRequestsCaptured;
       elements.debugActivity.textContent = formatTimestamp(diag.lastActivity);
 
+      elements.debugRequest.textContent = diag.lastStreamMeta
+        ? JSON.stringify(diag.lastStreamMeta, null, 2)
+        : 'No playback request yet';
       if (diag.lastError) {
         elements.debugError.textContent = diag.lastError;
         elements.debugErrorItem.style.display = 'flex';
@@ -236,6 +288,7 @@ function updateDebugInfo() {
 
 function refreshStatus() {
   chrome.runtime.sendMessage({ action: 'getStreams' }, (response) => {
+    if (chrome.runtime.lastError) return;
     if (response && response.streams) {
       updateUI(response.streams);
     }
@@ -245,17 +298,23 @@ function refreshStatus() {
   updateDebugInfo();
 }
 
+function getResponseError(response, fallback) {
+  if (chrome.runtime.lastError) return chrome.runtime.lastError.message;
+  if (response && response.error) return response.error;
+  return fallback;
+}
+
 elements.downloadVideo.addEventListener('click', () => {
   elements.downloadVideo.disabled = true;
   elements.downloadVideo.textContent = 'Downloading...';
 
   chrome.runtime.sendMessage({ action: 'downloadVideo' }, (response) => {
-    if (response && response.success) {
+    if (!chrome.runtime.lastError && response && response.success) {
       showMessage('Video download started successfully!', 'success');
-      elements.downloadVideo.textContent = 'Download Video';
+      elements.downloadVideo.textContent = 'Download';
     } else {
-      showMessage(`Error: ${response.error}`, 'error');
-      elements.downloadVideo.textContent = 'Download Video';
+      showMessage(`Error: ${getResponseError(response, 'Service worker did not respond.')}`, 'error');
+      elements.downloadVideo.textContent = 'Download';
       elements.downloadVideo.disabled = false;
     }
 
@@ -270,12 +329,12 @@ elements.downloadAudio.addEventListener('click', () => {
   elements.downloadAudio.textContent = 'Downloading...';
 
   chrome.runtime.sendMessage({ action: 'downloadAudio' }, (response) => {
-    if (response && response.success) {
+    if (!chrome.runtime.lastError && response && response.success) {
       showMessage('Audio download started successfully!', 'success');
-      elements.downloadAudio.textContent = 'Download Audio';
+      elements.downloadAudio.textContent = 'Download';
     } else {
-      showMessage(`Error: ${response.error}`, 'error');
-      elements.downloadAudio.textContent = 'Download Audio';
+      showMessage(`Error: ${getResponseError(response, 'Service worker did not respond.')}`, 'error');
+      elements.downloadAudio.textContent = 'Download';
       elements.downloadAudio.disabled = false;
     }
 
@@ -292,7 +351,7 @@ elements.refresh.addEventListener('click', () => {
 
 elements.clear.addEventListener('click', () => {
   chrome.runtime.sendMessage({ action: 'clearStreams' }, (response) => {
-    if (response && response.success) {
+    if (!chrome.runtime.lastError && response && response.success) {
       updateUI(null);
       showMessage('Streams cleared', 'info');
     }
@@ -301,7 +360,7 @@ elements.clear.addEventListener('click', () => {
 
 elements.copyVideo.addEventListener('click', () => {
   chrome.runtime.sendMessage({ action: 'getStreams' }, (response) => {
-    if (response && response.streams && response.streams.video) {
+    if (!chrome.runtime.lastError && response && response.streams && response.streams.video) {
       navigator.clipboard.writeText(response.streams.video).then(() => {
         showMessage('Video URL copied to clipboard!', 'success');
       }).catch(() => {
@@ -313,7 +372,7 @@ elements.copyVideo.addEventListener('click', () => {
 
 elements.copyAudio.addEventListener('click', () => {
   chrome.runtime.sendMessage({ action: 'getStreams' }, (response) => {
-    if (response && response.streams && response.streams.audio) {
+    if (!chrome.runtime.lastError && response && response.streams && response.streams.audio) {
       navigator.clipboard.writeText(response.streams.audio).then(() => {
         showMessage('Audio URL copied to clipboard!', 'success');
       }).catch(() => {
@@ -325,20 +384,20 @@ elements.copyAudio.addEventListener('click', () => {
 
 elements.openVideo.addEventListener('click', () => {
   chrome.runtime.sendMessage({ action: 'openVideoTab' }, (response) => {
-    if (response && response.success) {
+    if (!chrome.runtime.lastError && response && response.success) {
       showMessage('Video opened in new tab', 'success');
     } else {
-      showMessage(`Error: ${response.error}`, 'error');
+      showMessage(`Error: ${getResponseError(response, 'Service worker did not respond.')}`, 'error');
     }
   });
 });
 
 elements.openAudio.addEventListener('click', () => {
   chrome.runtime.sendMessage({ action: 'openAudioTab' }, (response) => {
-    if (response && response.success) {
+    if (!chrome.runtime.lastError && response && response.success) {
       showMessage('Audio opened in new tab', 'success');
     } else {
-      showMessage(`Error: ${response.error}`, 'error');
+      showMessage(`Error: ${getResponseError(response, 'Service worker did not respond.')}`, 'error');
     }
   });
 });
@@ -372,7 +431,7 @@ elements.testConnection.addEventListener('click', () => {
   chrome.runtime.sendMessage({ action: 'ping' }, (response) => {
     const latency = Date.now() - startTime;
 
-    if (response && response.success) {
+    if (!chrome.runtime.lastError && response && response.success) {
       showMessage(`Connection OK! Latency: ${latency}ms`, 'success');
       updateDebugInfo();
     } else {
@@ -398,17 +457,6 @@ if (elements.debugModeToggle) {
       : 'Debug logging disabled. Only essential logs will be shown.';
 
     showMessage(message, 'success');
-
-    chrome.tabs.query({}, (tabs) => {
-      tabs.forEach(tab => {
-        if (tab.url && tab.url.includes('drive.google.com')) {
-          chrome.tabs.sendMessage(tab.id, {
-            action: 'debugModeChanged',
-            debugMode: newDebugMode
-          }).catch(() => {});
-        }
-      });
-    });
   });
 }
 
@@ -435,13 +483,12 @@ async function verifyInstallation() {
     return false;
   }
 
-  const hasGooglevideoPermission = permissions.origins.some(origin =>
-    origin.includes('googlevideo.com') || origin === '<all_urls>'
-  );
-
-  if (!hasGooglevideoPermission) {
-    console.error('[Popup] ❌ googlevideo.com host permission missing!');
-    showMessage('ERROR: googlevideo.com permission missing! Cannot capture streams.', 'error');
+  const hasStreamHostPermission = await chrome.permissions.contains({
+    origins: chrome.runtime.getManifest().host_permissions
+  });
+  if (!hasStreamHostPermission) {
+    console.error('[Popup] ❌ Stream host permission missing!');
+    showMessage('ERROR: Stream host permission missing! Cannot capture streams.', 'error');
     return false;
   }
 
@@ -492,7 +539,7 @@ if (elements.autoDetectionToggle) {
     showMessage(message, 'success');
 
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      if (tabs[0] && tabs[0].url && tabs[0].url.includes('drive.google.com')) {
+      if (tabs[0] && tabs[0].url && tabs[0].url.startsWith('https://drive.google.com/')) {
         chrome.tabs.sendMessage(tabs[0].id, {
           action: 'autoDetectionChanged',
           autoDetection: newAutoDetection
@@ -505,7 +552,7 @@ if (elements.autoDetectionToggle) {
 if (elements.manualDetect) {
   elements.manualDetect.addEventListener('click', () => {
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      if (tabs[0] && tabs[0].url && tabs[0].url.includes('drive.google.com')) {
+      if (tabs[0] && tabs[0].url && tabs[0].url.startsWith('https://drive.google.com/')) {
         chrome.tabs.sendMessage(tabs[0].id, {
           action: 'manualDetect'
         }, (response) => {
@@ -542,9 +589,9 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
     const oldStreams = changes.capturedStreams.oldValue;
 
     if (newStreams && (newStreams.video || newStreams.audio)) {
-      if (!oldStreams || (!oldStreams.video && newStreams.video)) {
+      if (newStreams.video && !oldStreams?.video) {
         showMessage('Video stream detected and ready to download!', 'success');
-      } else if (!oldStreams || (!oldStreams.audio && newStreams.audio)) {
+      } else if (newStreams.audio && !oldStreams?.audio) {
         showMessage('Audio stream detected and ready to download!', 'success');
       }
     }
@@ -562,13 +609,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   await verifyInstallation();
 
   refreshStatus();
-  updateMonitoringStatus();
-  updateDebugInfo();
   await updateDebugModeUI();
   await updateAutoDetectionUI();
 
   setInterval(() => {
     updateMonitoringStatus();
+    if (elements.debugContent.style.display !== 'none') updateDebugInfo();
   }, 2000);
 
   if (debugMode) {

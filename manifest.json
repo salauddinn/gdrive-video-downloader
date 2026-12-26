@@ -6,11 +6,14 @@
   "permissions": [
     "webRequest",
     "downloads",
-    "storage",
-    "notifications"
+    "storage"
   ],
   "host_permissions": [
-    "<all_urls>"
+    "https://drive.google.com/*",
+    "https://*.c.drive.google.com/*",
+    "https://youtube.googleapis.com/*",
+    "https://*.googlevideo.com/*",
+    "https://*.googleusercontent.com/*"
   ],
   "background": {
     "service_worker": "background.js"
