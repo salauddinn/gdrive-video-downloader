@@ -1,6 +1,7 @@
 // State tracking
 let videoPlayerOpen = false;
 let filenameTimer;
+let viewerOpenedAt;
 let detectionEnabled = true;
 
 shouldLog().then(debugMode => {
@@ -268,6 +269,7 @@ function checkVideoPlayerState() {
     if (isPlayerOpen !== videoPlayerOpen) {
       clearTimeout(filenameTimer);
       videoPlayerOpen = isPlayerOpen;
+      viewerOpenedAt = isPlayerOpen ? Date.now() : undefined;
 
       if (isPlayerOpen) {
         shouldLog().then(debugMode => {
@@ -280,7 +282,7 @@ function checkVideoPlayerState() {
         });
 
         if (detectionEnabled) {
-          const openedAt = Date.now();
+          const openedAt = viewerOpenedAt;
           filenameTimer = setTimeout(() => {
             try {
               if (videoPlayerOpen && detectionEnabled) notifyVideoPlayerOpened(openedAt);
@@ -362,6 +364,9 @@ shouldLog().then(debugMode => {
   }
 });
 
+// Detect an already-mounted player before the delayed fallback checks.
+checkVideoPlayerState();
+
 // Initial checks
 setTimeout(() => {
   try {
@@ -405,7 +410,30 @@ shouldLog().then(debugMode => {
   }
 });
 
+// Delegate to the Drive viewer so its permission checks, confirmation
+// dialogs and original filename remain in effect. Never guess a download URL.
+function driveDownloadControl(fileId) {
+  const activeId = location.pathname.match(/\/file\/d\/([^/]+)/)?.[1] || null;
+  if (activeId !== fileId) return null;
+  const scope = activeId ? document : document.querySelector('[role="dialog"][aria-label="Showing viewer."]');
+  if (!scope || (!activeId && !videoPlayerOpen)) return null;
+  const matches = [...scope.querySelectorAll('button, [role="button"], a[download]')].filter(button => {
+    if (button.disabled || button.closest('[aria-disabled="true"], [aria-hidden="true"], [inert]') ||
+        !button.checkVisibility({ visibilityProperty: true, opacityProperty: true }) ||
+        !button.getClientRects().length) return false;
+    return ['aria-label', 'data-tooltip', 'title'].some(attr =>
+      /^download(?:\s*\([^)]*\))?$/i.test(button.getAttribute(attr)?.trim() || ''));
+  });
+  return matches.length === 1 ? matches[0] : null;
+}
+
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+  if (request.action === 'downloadOriginal' || request.action === 'checkOriginal') {
+    const control = driveDownloadControl(request.fileId);
+    if (control && request.action === 'downloadOriginal') control.click();
+    sendResponse({ success: Boolean(control) });
+    return false;
+  }
   if (request.action === 'manualDetect') {
     shouldLog().then(debugMode => {
       if (debugMode) {
@@ -413,7 +441,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       }
     });
     try {
-      notifyVideoPlayerOpened();
+      notifyVideoPlayerOpened(viewerOpenedAt);
       sendResponse({ success: true });
     } catch (e) {
       shouldLog().then(debugMode => {

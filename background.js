@@ -113,7 +113,10 @@ function buildStreamWarning(classification) {
 
 function setBadgeForStreams(streams) {
   const hasStream = Boolean(streams && (streams.video || streams.audio));
-  if (hasStream) {
+  if (streams?.originalOnly) {
+    chrome.action.setBadgeText({ text: 'DRV' });
+    chrome.action.setBadgeBackgroundColor({ color: '#1967d2' });
+  } else if (hasStream) {
     chrome.action.setBadgeText({ text: 'ON' });
     chrome.action.setBadgeBackgroundColor({ color: '#4CAF50' });
   } else {
@@ -161,30 +164,43 @@ chrome.webRequest.onBeforeRequest.addListener(
       lastRequestId = details.requestId;
       runtimeDiagnostics.lastStreamMeta = meta;
 
-      if (method !== 'GET') {
-        runtimeDiagnostics.ignoredNonGetRequests += 1;
-        const msg = `Detected ${method} videoplayback request (${meta.host || 'unknown host'}). Direct GET download cannot replay ${method} requests (common with SABR/UMP streaming).`;
-        runtimeDiagnostics.lastError = msg;
-        logDebug(msg, meta);
+      // A framed response is not a media file. Never save its URL as a
+      // downloadable track, even when the transport happens to be GET.
+      if (method !== 'GET') runtimeDiagnostics.ignoredNonGetRequests += 1;
+      if (method === 'POST' || (method === 'GET' && (classification.isUmp || classification.isSabr))) {
+        const current = await getStoredStreams();
+        const fileId = new URL(tab.url).pathname.match(/\/file\/d\/([^/]+)/)?.[1] || null;
+        const sameTab = current.tabId === tabId;
+        if (sameTab && current.originalOnly && current.fileId === fileId &&
+            current.mediaId === classification.mediaId) return;
+        const next = {
+          ...createEmptyStreams(), tabId, fileId, originalOnly: true,
+          mediaId: classification.mediaId, timestamp: Date.now()
+        };
+        if (sameTab && (!current.mediaId || current.mediaId === next.mediaId)) next.filename = current.filename;
+        runtimeDiagnostics.lastError = null;
+        await chrome.storage.local.set({ capturedStreams: next });
+        setBadgeForStreams(next);
+        logDebug('Drive original download mode', meta);
         return;
       }
+      if (method !== 'GET') return;
 
       const cleaned = cleanPlaybackURL(url);
       const warning = buildStreamWarning(classification);
-      if (warning && (classification.isSabr || classification.isUmp)) {
-        runtimeDiagnostics.lastError = warning;
-      }
 
       logDebug('Videoplayback request detected:', { ...meta, removedParams: cleaned.removedParams });
 
       const current = await getStoredStreams();
+      if (classification.kind === 'unknown' && current.tabId === tabId &&
+          (current.originalOnly || current.audio || (current.video && current.videoSource !== 'none'))) return;
       // A Drive tab can switch files before the delayed filename message arrives.
       // Compare playback IDs when available, including for same-named previews.
       const { mediaId } = classification;
       // Avoid combining identified and unidentified streams across previews.
       const switchedMedia = (current.video || current.audio) &&
         (current.mediaId ?? null) !== mediaId;
-      const next = current.tabId === tabId && !switchedMedia
+      const next = current.tabId === tabId && !current.originalOnly && !switchedMedia
         ? current
         : { ...createEmptyStreams(), tabId };
       if (mediaId) next.mediaId = mediaId;
@@ -340,7 +356,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       if (currentData.filename === safeName) return;
 
       const next = { ...currentData, filename: safeName };
-      if (changedName) {
+      if (changedName && !currentData.originalOnly) {
         // The content script waits for Drive's title to render. Retain tracks
         // that arrived during that wait, even if neither URL has a media ID.
         const empty = createEmptyStreams();
@@ -460,5 +476,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   sendResponse({ success: false, error: `Unknown action: ${request.action}` });
   return false;
 });
+
+chrome.runtime.onStartup?.addListener(() => readStreams().then(setBadgeForStreams));
 
 console.log('[GDrive SW] Service Worker Initialized');

@@ -12,6 +12,6 @@ Run `node --test` with Node.js 22. Tests use synthetic URLs and mocked Chrome AP
 4. For a supported GET, check the badge and enabled buttons. A muxed stream may already include sound. Test **Open**, **Copy** and **Download** for each available stream. Clear the clipboard afterwards.
 5. Verify completion in `chrome://downloads/`. Check the filename, play the file and seek near the end. Compare duration with the original. A download starting does not prove the file is complete.
 6. Clear streams, play a second video and verify the old links are gone. Check that playback on unrelated sites does not populate the popup.
-7. If available, exercise a POST preview or interrupted download. Check **Last Error**. POST alone should never enable a new download. SABR/UMP flags warn that a GET may return framed data.
+7. On POST/UMP or SABR previews verify the DRV badge and **Download original**. Confirm the file matches the original duration and tracks and seeks near the end. Check that a disabled or missing Drive control and a navigated tab cannot initiate a download.
 
-When reporting failures include Chrome, OS and extension versions, the redacted request summary and any download error code. Omit full URLs, cookies, filenames, tokens and raw network exports.
+Report only redacted diagnostics, versions and error codes.

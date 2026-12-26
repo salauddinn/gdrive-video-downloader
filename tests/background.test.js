@@ -198,7 +198,7 @@ test('concurrent video and audio requests do not clobber each other and deduplic
   assert.equal(response.streams.audioExt, 'mp4');
 });
 
-test('OPTIONS/HEAD are ignored, POST records diagnostic error without capturing stream', async () => {
+test('OPTIONS/HEAD are ignored, POST selects Drive original without saving playback URLs', async () => {
   const h = createBackgroundHarness();
 
   h.listeners.onBeforeRequest({
@@ -221,7 +221,9 @@ test('OPTIONS/HEAD are ignored, POST records diagnostic error without capturing 
 
   const diagRes = await h.sendMessage({ action: 'getDiagnostics' });
   assert.equal(diagRes.response.diagnostics.ignoredNonGetRequests, 3);
-  assert.match(diagRes.response.diagnostics.lastError, /POST videoplayback/);
+  assert.equal(streamsRes.response.streams.originalOnly, true);
+  assert.equal(diagRes.response.diagnostics.lastStreamMeta.method, 'POST');
+  assert.doesNotMatch(JSON.stringify(h.storage), /SECRET_VAL/);
   assert.equal(JSON.stringify(diagRes.response.diagnostics).includes('SECRET_VAL'), false);
 });
 
@@ -396,4 +398,33 @@ test('a fallback title from another tab cannot discard a captured stream', async
   const { streams } = (await h.sendMessage({ action: 'getStreams' })).response;
   assert.equal(streams.tabId, 1);
   assert.equal(streams.video, url);
+});
+
+test('framed previews replace stale tracks, retain only the Drive file reference and deduplicate', async () => {
+  for (const flag of ['ump=1', 'sabr=1']) {
+    const h = createBackgroundHarness();
+    h.chrome.tabs.get = async () => ({url: 'https://drive.google.com/file/d/abc/view?key=PRIVATE'});
+    const base = 'https://rr.googlevideo.com/videoplayback?itag=140';
+    h.listeners.onBeforeRequest({url: base});
+    h.listeners.onBeforeRequest({url: base + '&' + flag + '&sig=PRIVATE'});
+    h.listeners.onBeforeRequest({url: base + '&' + flag + '&sig=OTHER'});
+    const {streams} = (await h.sendMessage({action: 'getStreams'})).response;
+    assert.equal(streams.fileId, 'abc');
+    assert.equal(streams.originalOnly, true);
+    assert.equal(streams.audio, null);
+    assert.doesNotMatch(JSON.stringify(h.storage), /PRIVATE|OTHER/);
+    assert.equal(h.getStorageSetCount(), 2);
+    assert.equal((await h.sendMessage({action: 'downloadAudio'})).response.success, false);
+  }
+});
+
+test('unknown requests without an ID cannot displace confirmed tracks', async () => {
+  const h = createBackgroundHarness();
+  const base = 'https://rr.googlevideo.com/videoplayback?';
+  for (const query of ['id=A&itag=140', 'id=A&itag=137', 'foo=bar']) {
+    h.listeners.onBeforeRequest({url: base + query});
+  }
+  const {streams} = (await h.sendMessage({action: 'getStreams'})).response;
+  assert.ok(streams.audio && streams.video);
+  assert.equal(streams.mediaId, 'A');
 });

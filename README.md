@@ -42,7 +42,11 @@ The extension icons (`icon16.png`, `icon48.png`, and `icon128.png`) are already 
 2. Open a video file that you want to download
 3. Play the video for a few seconds
 
-### Step 2: Download Streams
+### Step 2: Choose the available download
+
+For POST, UMP or SABR previews, the **DRV** badge indicates original-file mode. Click **Download original** to use the visible, enabled Drive download control. Complete any confirmation in Drive and check Chrome downloads. This saves the original file as supplied by Drive and does not split tracks. If the button is unavailable, open the file directly in Drive and check permissions. Localized or changed controls may require using Drive directly.
+
+For separate GET streams follow these steps.
 
 1. Click the extension icon in your Chrome toolbar
 2. Wait for the video and audio streams to be detected (green indicators)
@@ -91,7 +95,7 @@ This extension uses a **network-based detection strategy** for maximum reliabili
    - Filters and intercepts only HTTPS requests whose path ends in `/videoplayback`
    - Classifies streams using `mime` (including URL-encoded `mime%3D` and uppercase variants) with an `itag` fallback when `mime` is absent
    - Automatically strips unsigned `range`, `bytestart`, and `byteend` query parameters without dropping trailing signed parameters
-   - Ignores `OPTIONS`/`HEAD` requests and logs a diagnostic warning for `POST` or `sabr`/`ump` streams
+   - Ignores `OPTIONS`/`HEAD` requests and offers Drive’s original download for `POST` or `sabr`/`ump` streams
    - Serializes storage writes so concurrent video/audio requests do not overwrite each other
 
 3. **Network Monitoring**:

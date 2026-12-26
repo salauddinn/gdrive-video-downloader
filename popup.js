@@ -8,6 +8,10 @@ async function shouldLog() {
 }
 
 const elements = {
+  originalSection: document.getElementById('original-section'),
+  originalInfo: document.getElementById('original-info'),
+  downloadOriginal: document.getElementById('download-original'),
+  trackSection: document.getElementById('track-section'),
   filename: document.getElementById('filename'),
   timestamp: document.getElementById('timestamp'),
   monitoringIcon: document.getElementById('monitoring-icon'),
@@ -83,6 +87,39 @@ function formatTimestamp(timestamp) {
   }
 }
 
+let originalTarget;
+
+async function updateOriginal(streams) {
+  const target = streams.originalOnly ? { tabId: streams.tabId, fileId: streams.fileId } : null;
+  originalTarget = target;
+  elements.originalSection.hidden = !target;
+  elements.trackSection.style.display = target ? 'none' : '';
+  elements.downloadOriginal.disabled = true;
+  if (!target) return;
+  elements.originalInfo.textContent = 'Checking Drive download availability…';
+  const result = await chrome.tabs.sendMessage(target.tabId, {
+    action: 'checkOriginal', fileId: target.fileId
+  }, { frameId: 0 }).catch(() => null);
+  if (target !== originalTarget) return;
+  elements.downloadOriginal.disabled = !result?.success;
+  elements.originalInfo.textContent = result?.success
+    ? 'Drive uses framed playback. Download the original file with audio and video together.'
+    : 'No enabled Drive download button found. Open the file in Drive and check download permissions.';
+}
+
+elements.downloadOriginal.addEventListener('click', async () => {
+  const target = originalTarget;
+  if (!target) return;
+  elements.downloadOriginal.disabled = true;
+  const result = await chrome.tabs.sendMessage(target.tabId, {
+    action: 'downloadOriginal', fileId: target.fileId
+  }, { frameId: 0 }).catch(() => null);
+  if (target !== originalTarget) return;
+  elements.downloadOriginal.disabled = !result?.success;
+  showMessage(result?.success ? 'Download requested. Check Drive for prompts and Chrome for completion.'
+    : 'Drive download unavailable. Refresh the preview.', result?.success ? 'info' : 'error');
+});
+
 function updateUI(streams) {
   if (!streams) {
     streams = {
@@ -95,6 +132,7 @@ function updateUI(streams) {
     };
   }
 
+  updateOriginal(streams);
   elements.filename.textContent = streams.filename || '-';
   elements.timestamp.textContent = formatTimestamp(streams.timestamp);
 

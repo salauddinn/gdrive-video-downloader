@@ -82,11 +82,11 @@ Enable Debug Logging and inspect the service worker console for playback request
 
 **Symptoms:**
 - Service worker shows `[GDrive SW] Videoplayback request detected:` (with Debug Logging enabled)
-- Or Debug Info shows a `Last Error` such as `Detected POST videoplayback request`, `SABR`/`UMP` warnings, or `Download interrupted: SERVER_FORBIDDEN`
+- Or Debug Info shows POST/UMP in the last request or an error such as `Download interrupted: SERVER_FORBIDDEN`
 
 **Diagnosis:**
 Check the Debug Info panel and service worker console for redacted metadata (`host`, `method`, `kind`, `source`, `mimeType`, `itag`, `isSabr`, `isUmp`, `paramKeys`, `hadRangeHeader`):
-- **`method: POST` or `isSabr`/`isUmp: true`**: The player is using a streaming protocol that a plain `GET` via `chrome.downloads.download` cannot replay directly.
+- **`method: POST` or `isSabr`/`isUmp: true`**: The player is using a streaming protocol that a plain `GET` via `chrome.downloads.download` cannot replay directly. Use **Download original** if Drive allows it.
 - **`mimeType: null` with a known `itag`**: The extension falls back to `itag` classification to separate video, audio, and muxed streams.
 - **`hadRangeHeader: true`**: The player requested bytes via an HTTP `Range` header rather than only query parameters; plain GET downloads may be rejected depending on server policy.
 
@@ -126,7 +126,7 @@ Check the Debug Info panel and service worker console for redacted metadata (`ho
 | `Videoplayback request detected:` | Observed a `GET` `videoplayback` request (logs redacted metadata only) |
 | `New video stream captured:` | Saved a new video/muxed/fallback stream URL |
 | `New audio stream captured:` | Saved a new audio stream URL |
-| `Detected POST videoplayback request` | Observed a non-GET request that `chrome.downloads.download` cannot replay |
+| `Drive original download mode` | Observed a non-GET request that `chrome.downloads.download` cannot replay |
 | `HTTP Range header observed on videoplayback request.` | Browser sent an HTTP `Range` request header |
 | `Download interrupted:` | Chrome reported an interrupted download with its error code |
 
