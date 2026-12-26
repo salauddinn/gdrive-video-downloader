@@ -127,13 +127,20 @@ function setBadgeForStreams(streams) {
 // 2. NETWORK LISTENERS (Captures Video/Audio URLs)
 // ============================================================================
 
-// CDN hosts can change. Limit browser callbacks to playback candidates,
-// then validate the exact path and top-level Drive tab before capture.
-const playbackFilter = { urls: ['https://*/*videoplayback*'] };
+// Restrict both listeners to playback candidates on permitted Google hosts.
+const playbackFilter = {
+  urls: chrome.runtime.getManifest().host_permissions.map(pattern => pattern + 'videoplayback*')
+};
 let lastRequestId = null;
 
 function isAllowedStream(url) {
-  return isVideoPlaybackUrl(url) && new URL(url).protocol === 'https:';
+  if (!isVideoPlaybackUrl(url)) return false;
+  const { protocol, hostname } = new URL(url);
+  return protocol === 'https:' && (
+    hostname === 'drive.google.com' || hostname === 'youtube.googleapis.com' ||
+    /(^|\.)c\.drive\.google\.com$/.test(hostname) ||
+    /(^|\.)(googlevideo|googleusercontent)\.com$/.test(hostname)
+  );
 }
 
 chrome.webRequest.onBeforeRequest.addListener(
@@ -225,7 +232,7 @@ if (chrome.webRequest.onBeforeSendHeaders) {
   try {
     chrome.webRequest.onBeforeSendHeaders.addListener(
       (details) => {
-        if (!details || details.tabId < 0 || !isAllowedStream(details.url)) return;
+        if (!details || details.tabId < 0 || details.type === 'main_frame' || !isAllowedStream(details.url)) return;
         const headers = details.requestHeaders || [];
         const hasRangeHeader = headers.some((h) => h && h.name && h.name.toLowerCase() === 'range');
         if (hasRangeHeader) {

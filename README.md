@@ -19,7 +19,7 @@ This Chrome extension intercepts video and audio streams from Google Drive and a
 
 ## Security & Privacy Notice
 
-The extension requests `<all_urls>` so playback can come from any CDN. This grants broad site access. The content script runs only on Drive. It checks that the top-level tab is on Drive before saving a stream. It stores the latest stream URLs, filename and preferences locally. Use **Clear Streams** to remove saved links. Treat copied links as sensitive because they can contain temporary access tokens.
+The extension observes HTTPS playback requests on Drive, the embedded player and Google media hosts. It checks that the top-level tab is on Drive before saving a stream. It stores the latest stream URLs, filename and preferences locally. Use **Clear Streams** to remove saved links. Treat copied links as sensitive because they can contain temporary access tokens.
 
 ## Installation
 
@@ -91,7 +91,7 @@ This extension uses a **network-based detection strategy** for maximum reliabili
    - Pings the service worker to ensure it's active
 
 2. **Background Service Worker**:
-   - Listens for HTTPS playback requests on any host and checks the top-level Drive tab
+   - Observes requests on the Google hosts listed in the manifest
    - Filters and intercepts only HTTPS requests whose path ends in `/videoplayback`
    - Classifies streams using `mime` (including URL-encoded `mime%3D` and uppercase variants) with an `itag` fallback when `mime` is absent
    - Automatically strips unsigned `range`, `bytestart`, and `byteend` query parameters without dropping trailing signed parameters
@@ -168,13 +168,14 @@ The extension now includes extensive console logging:
 - The popup keeps one stream pair. Play one video at a time and clear old streams before switching files. A muxed file can already contain audio.
 - To avoid mixing files, a change in playback ID clears the previous tracks. If only one track has an ID, the popup keeps only the latest track.
 - Some previews use POST, framed SABR/UMP data or signed byte ranges. A normal download may fail or save only part of the file. Check duration and playback after Chrome finishes.
+- A new media host outside the manifest requires a permission update. Report the hostname only.
 
 ## Permissions Explained
 
 - **webRequest** observes media requests without changing them.
 - **downloads** starts downloads and checks interruptions.
 - **storage** saves stream links and preferences locally.
-- **Host access** (`<all_urls>`) covers all sites so changing media hosts do not require an extension update.
+- **Host access** covers `drive.google.com`, `youtube.googleapis.com`, `*.c.drive.google.com`, `*.googlevideo.com` and `*.googleusercontent.com` over HTTPS.
 
 ## Development
 

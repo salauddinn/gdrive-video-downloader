@@ -333,12 +333,16 @@ test('a failed storage read cannot overwrite a saved stream', async () => {
   assert.equal((await h.sendMessage({ action: 'getStreams' })).response.streams.filename, 'saved');
 });
 
-test('Drive playback on a new HTTPS CDN can be captured, opened and downloaded', async () => {
+test('Drive playback on a permitted CDN can be captured, opened and downloaded', async () => {
   const h = createBackgroundHarness();
   const manifest = h.chrome.runtime.getManifest();
-  assert.deepEqual(manifest.host_permissions, ['<all_urls>']);
+  assert.deepEqual(manifest.host_permissions, [
+    'https://drive.google.com/*', 'https://*.c.drive.google.com/*',
+    'https://youtube.googleapis.com/*', 'https://*.googlevideo.com/*',
+    'https://*.googleusercontent.com/*'
+  ]);
   assert.deepEqual(manifest.content_scripts[0].matches, ['https://drive.google.com/*']);
-  const url = 'https://new-cdn.example/media/videoplayback?itag=137';
+  const url = 'https://rr1.c.drive.google.com/media/videoplayback?itag=137';
   h.listeners.onBeforeRequest({ url, initiator: 'https://youtube.googleapis.com' });
   await h.sendMessage({ action: 'openVideoTab' });
   await h.sendMessage({ action: 'downloadVideo' });
@@ -346,9 +350,21 @@ test('Drive playback on a new HTTPS CDN can be captured, opened and downloaded',
   assert.equal(h.downloads[0].url, url);
 });
 
-test('framed playback on a new CDN still uses Drive original mode', async () => {
+test('Drive tabs reject unlisted and lookalike playback hosts for GET and POST', async () => {
   const h = createBackgroundHarness();
-  h.listeners.onBeforeRequest({ method: 'POST', url: 'https://new-cdn.example/videoplayback?ump=1' });
+  for (const host of ['cdn.example', 'rr1.fakec.drive.google.com', 'googlevideo.com.example.org']) {
+    const url = `https://${host}/videoplayback?itag=137`;
+    h.listeners.onBeforeRequest({ url });
+    h.listeners.onBeforeRequest({ url, method: 'POST' });
+  }
+  const { diagnostics } = (await h.sendMessage({ action: 'getDiagnostics' })).response;
+  assert.equal(diagnostics.totalRequestsMonitored, 0);
+  assert.equal(h.getStorageSetCount(), 0);
+});
+
+test('framed playback on a permitted CDN still uses Drive original mode', async () => {
+  const h = createBackgroundHarness();
+  h.listeners.onBeforeRequest({ method: 'POST', url: 'https://rr1.c.drive.google.com/videoplayback?ump=1' });
   const { streams } = (await h.sendMessage({ action: 'getStreams' })).response;
   assert.equal(streams.originalOnly, true);
   assert.equal(streams.video, null);
