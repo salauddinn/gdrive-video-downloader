@@ -413,7 +413,7 @@ shouldLog().then(debugMode => {
 // Delegate to the Drive viewer so its permission checks, confirmation
 // dialogs and original filename remain in effect. Never guess a download URL.
 function driveDownloadControl(fileId) {
-  const activeId = location.pathname.match(/\/file\/d\/([^/]+)/)?.[1] || null;
+  const activeId = location.pathname.match(/\/file\/(?:u\/\d+\/)?d\/([^/]+)/)?.[1] || null;
   if (activeId !== fileId) return null;
   const scope = activeId ? document : document.querySelector('[role="dialog"][aria-label="Showing viewer."]');
   if (!scope || (!activeId && !videoPlayerOpen)) return null;

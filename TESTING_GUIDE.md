@@ -16,7 +16,7 @@ Run `node --test` with Node.js 22. Tests use synthetic URLs and mocked Chrome AP
 
 Report only redacted diagnostics, versions and error codes.
 
-## Drive links and custom hosts (1.6 preview)
+## Drive links and custom hosts (1.6)
 
 1. Use a fresh Chrome profile. Paste a download-enabled Drive file link and press **Download**. Check that one Drive tab opens, the intended file downloads once, and its bytes match a known original.
 2. Reject folders, lookalike domains and non-HTTPS links. Verify that a missing or disabled Drive control cannot trigger a download.

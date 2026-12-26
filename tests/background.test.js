@@ -159,6 +159,7 @@ function createBackgroundHarness() {
 
   return {
     chrome,
+    context,
     storage,
     listeners,
     downloads,
@@ -506,4 +507,57 @@ test('only the popup can start a link download, targeting the new tab and clicki
     {url: h.chrome.runtime.getURL('popup.html')}, resolve));
   assert.equal(result.success, false);
   assert.deepEqual(messages, ['checkOriginal', 'downloadOriginal']);
+});
+
+test('revoking a custom host keeps built-in tracks and a port never matches a grant', async () => {
+  const h = createBackgroundHarness();
+  h.chrome.permissions.getAll = async () => ({ origins: ['https://cdn.example.org/*'] });
+  h.listeners.onBeforeRequest({url: 'https://cdn.example.org:8443/videoplayback?id=A&itag=137'});
+  let {streams} = (await h.sendMessage({action: 'getStreams'})).response;
+  assert.equal(streams.video, null);
+  h.listeners.onBeforeRequest({url: 'https://rr.googlevideo.com/videoplayback?id=A&itag=140'});
+  h.listeners.onBeforeRequest({url: 'https://cdn.example.org/videoplayback?id=A&itag=137'});
+  ({streams} = (await h.sendMessage({action: 'getStreams'})).response);
+  assert.ok(streams.audio && streams.video);
+  h.chrome.permissions.getAll = async () => ({ origins: [] });
+  h.listeners.onRemoved({origins: ['https://cdn.example.org/*']});
+  ({streams} = (await h.sendMessage({action: 'getStreams'})).response);
+  assert.equal(streams.video, null);
+  assert.match(streams.audio, /^https:\/\/rr\.googlevideo\.com\//);
+});
+
+test('link downloads poll until Drive is ready, give up on timeout or a closed tab, and ignore other links', async () => {
+  const h = createBackgroundHarness();
+  h.context.setTimeout = fn => setImmediate(fn);
+  const popup = {url: h.chrome.runtime.getURL('popup.html')};
+  const send = link => new Promise(resolve =>
+    h.listeners.onMessage({action: 'downloadDriveLink', link}, popup, resolve));
+  let created = 0, checks = 0, clicks = 0, readyAt = 4, closeAfter = Infinity;
+  h.chrome.tabs.create = async () => ({id: 70 + ++created});
+  h.chrome.tabs.get = async id => {
+    if (checks >= closeAfter) throw new Error('No tab with id');
+    return {id, url: 'https://drive.google.com/'};
+  };
+  h.chrome.tabs.sendMessage = async (id, msg) => {
+    if (msg.action === 'downloadOriginal') return {success: ++clicks > 0};
+    if (++checks < 3) throw new Error('Receiving end does not exist');
+    return {success: checks >= readyAt};
+  };
+  const link = 'https://drive.google.com/file/d/abc/view';
+
+  assert.equal((await send(link)).success, true);
+  assert.deepEqual([created, checks, clicks], [1, 4, 1]);
+
+  checks = 0; readyAt = Infinity;
+  assert.equal((await send(link)).success, false);
+  assert.deepEqual([created, checks, clicks], [2, 30, 1]);
+
+  checks = 0; closeAfter = 2;
+  assert.equal((await send(link)).success, false);
+  assert.deepEqual([created, checks, clicks], [3, 2, 1]);
+
+  for (const other of ['https://example.org/file/d/abc/view', 'https://drive.google.com/drive/folders/abc']) {
+    assert.equal((await send(other)).success, false);
+  }
+  assert.equal(created, 3);
 });

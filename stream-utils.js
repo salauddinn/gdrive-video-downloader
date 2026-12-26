@@ -454,12 +454,15 @@
     try {
       const url = new URL(input.trim());
       if (url.origin !== 'https://drive.google.com' || url.username || url.password) return null;
-      const path = url.pathname.match(/^\/file\/(?:u\/\d+\/)?d\/([\w-]+)(?:\/(?:view|preview|edit))?\/?$/);
-      const fileId = path?.[1] || (url.pathname === '/open' && url.searchParams.get('id'));
+      const path = url.pathname.match(/^\/file\/(?:u\/(\d+)\/)?d\/([\w-]+)(?:\/(?:view|preview|edit))?\/?$/);
+      const fileId = path?.[2] || (url.pathname === '/open' && url.searchParams.get('id'));
       if (!fileId || !/^[\w-]+$/.test(fileId)) return null;
       const clean = new URL('https://drive.google.com/file/d/' + fileId + '/view');
       const key = url.searchParams.get('resourcekey');
       if (key && /^[\w-]+$/.test(key)) clean.searchParams.set('resourcekey', key);
+      // Keep the signed-in account so Drive does not open the default one.
+      const account = path?.[1] ?? url.searchParams.get('authuser');
+      if (account && /^\d{1,2}$/.test(account)) clean.searchParams.set('authuser', account);
       return { fileId, url: clean.href };
     } catch {
       return null;

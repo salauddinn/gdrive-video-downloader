@@ -258,7 +258,7 @@ test('diagnostics omit untrusted paths, arbitrary keys and malformed MIME values
 
 test('Drive links keep file identity and resource keys but discard tracking parameters', () => {
   const { parseDriveLink } = require('../stream-utils.js');
-  for (const path of ['file/d/A_b-1/view', 'file/u/0/d/A_b-1/preview', 'open?id=A_b-1']) {
+  for (const path of ['file/d/A_b-1/view', 'file/d/A_b-1/preview', 'open?id=A_b-1']) {
     const link = 'https://drive.google.com/' + path + (path.includes('?') ? '&' : '?');
     assert.deepEqual(parseDriveLink(link + 'usp=sharing&resourcekey=0-x#extra'), {
       fileId: 'A_b-1', url: 'https://drive.google.com/file/d/A_b-1/view?resourcekey=0-x'
@@ -280,4 +280,15 @@ test('custom permissions are exact HTTPS hosts, excluding built-ins and sensitiv
     assert.equal(hostPattern(input), null, input);
   }
   assert.deepEqual(customOrigins([...defaults, 'https://rr.googlevideo.com/*', 'https://*/*', grant], defaults), [grant]);
+});
+
+test('Drive links keep a numeric account index from the path or authuser', () => {
+  const { parseDriveLink } = require('../stream-utils.js');
+  const view = 'https://drive.google.com/file/d/A_b-1/view';
+  assert.equal(parseDriveLink('https://drive.google.com/file/u/1/d/A_b-1/preview?usp=sharing').url, view + '?authuser=1');
+  assert.equal(parseDriveLink('https://drive.google.com/open?id=A_b-1&authuser=2&resourcekey=0-x').url,
+    view + '?resourcekey=0-x&authuser=2');
+  for (const account of ['me@example.org', '1x', '-1', '123']) {
+    assert.equal(parseDriveLink(view + '?authuser=' + encodeURIComponent(account)).url, view);
+  }
 });

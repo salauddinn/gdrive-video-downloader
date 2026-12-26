@@ -7,6 +7,7 @@ function popup() {
   const manifest = require('../manifest.json');
   const grants = new Set(manifest.host_permissions);
   const requests = [];
+  const sent = [];
   const element = () => ({
     style: {}, children: [], events: {},
     addEventListener(type, callback) { this.events[type] = callback; },
@@ -31,7 +32,10 @@ function popup() {
     }
   };
   const context = vm.createContext({
-    chrome: { runtime: { getManifest: () => manifest }, permissions, storage: { onChanged: event } },
+    chrome: {
+      runtime: { getManifest: () => manifest, async sendMessage(msg) { sent.push(msg); return { success: true }; } },
+      permissions, storage: { onChanged: event }
+    },
     document: { getElementById: id => nodes[id], createElement: element, addEventListener() {} },
     URL
   });
@@ -43,7 +47,7 @@ function popup() {
     await nodes['domain-form'].events.submit({ preventDefault() {} });
     assert.equal(nodes.domain.value, '');
   }
-  return { nodes, grants, requests, add, manifest };
+  return { nodes, grants, requests, sent, add, manifest };
 }
 
 test('domain UI requests exact origins and keeps built-ins on removal and reset', async () => {
@@ -65,4 +69,31 @@ test('domain UI requests exact origins and keeps built-ins on removal and reset'
   await nodes['reset-hosts'].events.click();
   assert.deepEqual([...grants], manifest.host_permissions);
   assert.equal(nodes['reset-hosts'].disabled, true);
+});
+
+test('domain requests start synchronously in the submit handler and reveal granted hosts', async () => {
+  const { nodes, requests } = popup();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(!nodes.domains.open);
+  nodes.domain.value = 'cdn.example.org';
+  const pending = nodes['domain-form'].events.submit({ preventDefault() {} });
+  // Chrome requires the request during the click. Any earlier await would break it.
+  assert.deepEqual(requests, ['https://cdn.example.org/*']);
+  await pending;
+  assert.equal(nodes.domains.open, true);
+});
+
+test('Drive link form sends only normalized file links to the service worker', async () => {
+  const { nodes, sent } = popup();
+  const submit = async value => {
+    nodes['drive-link'].value = value;
+    await nodes['drive-form'].events.submit({ preventDefault() {} });
+  };
+  await submit('https://drive.google.com/drive/folders/abc');
+  assert.match(nodes['link-status'].textContent, /not a folder/);
+  assert.equal(sent.length, 0);
+  await submit('https://drive.google.com/file/u/1/d/abc/view?usp=sharing');
+  assert.equal(JSON.stringify(sent), JSON.stringify([{ action: 'downloadDriveLink', link: 'https://drive.google.com/file/d/abc/view?authuser=1' }]));
+  assert.equal(nodes['drive-link'].value, '');
+  assert.match(nodes['link-status'].textContent, /Download requested/);
 });

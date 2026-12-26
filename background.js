@@ -188,7 +188,7 @@ chrome.webRequest.onBeforeRequest.addListener(
       if (method !== 'GET') runtimeDiagnostics.ignoredNonGetRequests += 1;
       if (method === 'POST' || (method === 'GET' && (classification.isUmp || classification.isSabr))) {
         const current = await getStoredStreams();
-        const fileId = new URL(tab.url).pathname.match(/\/file\/d\/([^/]+)/)?.[1] || null;
+        const fileId = new URL(tab.url).pathname.match(/\/file\/(?:u\/\d+\/)?d\/([^/]+)/)?.[1] || null;
         const sameTab = current.tabId === tabId;
         if (sameTab && current.originalOnly && current.fileId === fileId &&
             current.mediaId === classification.mediaId) return;
@@ -362,6 +362,7 @@ async function downloadDriveLink(link) {
   if (!target) throw new Error('Enter a Google Drive file link.');
   const tab = await chrome.tabs.create({ url: target.url });
   for (let attempt = 0; attempt < 30; attempt++) {
+    if (!await chrome.tabs.get(tab.id).catch(() => null)) throw new Error('The Drive tab was closed.');
     const ready = await chrome.tabs.sendMessage(tab.id, {
       action: 'checkOriginal', fileId: target.fileId
     }, { frameId: 0 }).catch(() => null);

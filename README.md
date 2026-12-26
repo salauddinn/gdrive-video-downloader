@@ -3,14 +3,12 @@
 > [!WARNING]
 > **Legal Disclaimer:** This tool is provided strictly for educational purposes and personal use. Users are entirely responsible for ensuring they have the legal right to download any content and must comply with Google Drive's Terms of Service. The creator of this repository assumes no liability for how this tool is used, nor any consequences resulting from its use.
 
-**Stable release 1.5.0** · Download [gdrive-video-downloader-v1.5.0.zip](https://github.com/salauddinn/gdrive-video-downloader/releases/download/v1.5.0/gdrive-video-downloader-v1.5.0.zip)
+**Version 1.6.0** · Download [gdrive-video-downloader-v1.6.0.zip](https://github.com/salauddinn/gdrive-video-downloader/releases/download/v1.6.0/gdrive-video-downloader-v1.6.0.zip)
 
-## Version 1.6.0 preview
+## New in 1.6.0
 
-Load this branch unpacked to try these features. The stable 1.5.0 ZIP does not include them.
-
-- **Download from a Drive link** accepts HTTPS Drive file links such as `https://drive.google.com/file/d/FILE_ID/view` and `https://drive.google.com/open?id=FILE_ID`. Press **Download** to open the file in a new tab. The extension looks for Drive’s enabled Download button for up to 15 seconds and clicks it once. Complete any Drive prompts. If you need to sign in or the control is unavailable, use the opened tab. Folder links and non-Drive URLs are rejected.
-- **Streaming domains** lets you add a trusted HTTPS media hostname. Paste a domain or URL, select **Add domain**, and review the exact host in Chrome’s permission prompt. The setting discards paths and query strings. Select **Remove** to revoke one grant or **Restore defaults** to remove all custom grants. Built-in hosts remain available.
+- **Download from a Drive link** accepts HTTPS Drive file links such as `https://drive.google.com/file/d/FILE_ID/view` and `https://drive.google.com/open?id=FILE_ID`. Links for a second Google account keep their `/u/N/` or `authuser` account number. Press **Download** to open the file in a new tab. The extension looks for Drive’s enabled Download button for up to 15 seconds and clicks it once. Complete any Drive prompts. If you need to sign in or the control is unavailable, use the opened tab. Folder links and non-Drive URLs are rejected. The extension finds the button by its English label, so use the opened tab if Drive is in another language.
+- **Streaming domains** lets you add a trusted HTTPS media hostname. Paste a domain or URL, select **Add domain**, and review the exact host in Chrome’s permission prompt. The setting discards paths and query strings. Select **Remove** to revoke one grant or **Restore defaults** to remove all custom grants. Built-in hosts remain available. Chrome needs access to both the media host and the frame that plays it. If capture still fails after you add a media host, also add the player frame’s host.
 
 ## Overview
 

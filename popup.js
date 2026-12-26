@@ -670,6 +670,8 @@ async function removeHosts(origins) {
 async function renderHosts() {
   const origins = await grantedHosts();
   resetHosts.disabled = !origins.length;
+  // Chrome may close the toolbar popup during the prompt. Show grants on reopen.
+  if (origins.length) document.getElementById('domains').open = true;
   const list = document.getElementById('custom-hosts');
   list.replaceChildren();
   for (const origin of origins.sort()) {
