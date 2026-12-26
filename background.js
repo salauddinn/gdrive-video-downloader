@@ -127,23 +127,19 @@ function setBadgeForStreams(streams) {
 // 2. NETWORK LISTENERS (Captures Video/Audio URLs)
 // ============================================================================
 
-const playbackFilter = { urls: chrome.runtime.getManifest().host_permissions };
+// CDN hosts can change. Limit browser callbacks to playback candidates,
+// then validate the exact path and top-level Drive tab before capture.
+const playbackFilter = { urls: ['https://*/*videoplayback*'] };
 let lastRequestId = null;
 
 function isAllowedStream(url) {
-  if (!isVideoPlaybackUrl(url)) return false;
-  const { protocol, hostname } = new URL(url);
-  return protocol === 'https:' && (
-    hostname === 'drive.google.com' || hostname === 'youtube.googleapis.com' ||
-    /(^|\.)c\.drive\.google\.com$/.test(hostname) ||
-    /(^|\.)(googlevideo|googleusercontent)\.com$/.test(hostname)
-  );
+  return isVideoPlaybackUrl(url) && new URL(url).protocol === 'https:';
 }
 
 chrome.webRequest.onBeforeRequest.addListener(
   (details) => {
     const { url, tabId } = details;
-    if (tabId < 0 || !isAllowedStream(url)) return;
+    if (tabId < 0 || details.type === 'main_frame' || !isAllowedStream(url)) return;
 
     enqueue(async () => {
       // A player iframe can share a CDN with unrelated top-level sites.
@@ -229,7 +225,7 @@ if (chrome.webRequest.onBeforeSendHeaders) {
   try {
     chrome.webRequest.onBeforeSendHeaders.addListener(
       (details) => {
-        if (!details || !isVideoPlaybackUrl(details.url)) return;
+        if (!details || details.tabId < 0 || !isAllowedStream(details.url)) return;
         const headers = details.requestHeaders || [];
         const hasRangeHeader = headers.some((h) => h && h.name && h.name.toLowerCase() === 'range');
         if (hasRangeHeader) {

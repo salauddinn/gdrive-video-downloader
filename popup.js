@@ -539,7 +539,7 @@ if (elements.autoDetectionToggle) {
     showMessage(message, 'success');
 
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      if (tabs[0] && tabs[0].url && tabs[0].url.includes('drive.google.com')) {
+      if (tabs[0] && tabs[0].url && tabs[0].url.startsWith('https://drive.google.com/')) {
         chrome.tabs.sendMessage(tabs[0].id, {
           action: 'autoDetectionChanged',
           autoDetection: newAutoDetection
@@ -552,7 +552,7 @@ if (elements.autoDetectionToggle) {
 if (elements.manualDetect) {
   elements.manualDetect.addEventListener('click', () => {
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      if (tabs[0] && tabs[0].url && tabs[0].url.includes('drive.google.com')) {
+      if (tabs[0] && tabs[0].url && tabs[0].url.startsWith('https://drive.google.com/')) {
         chrome.tabs.sendMessage(tabs[0].id, {
           action: 'manualDetect'
         }, (response) => {

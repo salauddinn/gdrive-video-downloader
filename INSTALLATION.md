@@ -56,7 +56,7 @@ To verify the extension is working:
 
 When you first load the extension, Chrome will request the following permissions:
 
-- **Site access** for Drive, youtube.googleapis.com, *.c.drive.google.com, *.googlevideo.com and *.googleusercontent.com to identify playback requests
+- **Site access** on all sites (`<all_urls>`) for changing media hosts. Chrome may ask you to approve this permission again after an update.
 - **Storage** for captured links and preferences
 - **Download files**: To save video and audio files to your computer
 

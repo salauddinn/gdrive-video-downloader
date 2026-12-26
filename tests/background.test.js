@@ -282,11 +282,16 @@ test('immediate downloads wait for capture and clear operations', async () => {
   assert.equal(h.downloads.length, 1);
 });
 
-test('unrelated pages, lookalike hosts and browser downloads are ignored', async () => {
+test('unrelated pages, navigations, invalid playback URLs and browser downloads are ignored', async () => {
   const h = createBackgroundHarness();
   const url = 'https://rr.googlevideo.com/videoplayback?itag=137';
   h.listeners.onBeforeRequest({ url, tabId: 99 });
-  h.listeners.onBeforeRequest({ url: url.replace('.com', '.com.example.org') });
+  h.listeners.onBeforeRequest({ url, type: 'main_frame' });
+  h.listeners.onBeforeRequest({ url: url.replace('https:', 'http:') });
+  h.listeners.onBeforeRequest({ url: 'https://other.example/path?q=/videoplayback' });
+  await h.sendMessage({action: 'ping'});
+  h.chrome.tabs.get = async () => ({url: 'https://drive.google.com.example.org/'});
+  h.listeners.onBeforeRequest({ url });
   h.listeners.onBeforeRequest({ url, tabId: -1 });
   h.chrome.downloads.search = (_, cb) => cb([{ id: 123 }]);
   h.listeners.onDownloadChanged({ id: 123, state: { current: 'interrupted' } });
@@ -328,13 +333,25 @@ test('a failed storage read cannot overwrite a saved stream', async () => {
   assert.equal((await h.sendMessage({ action: 'getStreams' })).response.streams.filename, 'saved');
 });
 
-test('Drive CDN subdomains match the manifest and capture rules without accepting lookalikes', async () => {
+test('Drive playback on a new HTTPS CDN can be captured, opened and downloaded', async () => {
   const h = createBackgroundHarness();
-  assert.ok(h.chrome.runtime.getManifest().host_permissions.includes('https://*.c.drive.google.com/*'));
-  const url = 'https://rr1.c.drive.google.com/videoplayback?itag=137';
-  h.listeners.onBeforeRequest({ url });
-  h.listeners.onBeforeRequest({ url: url.replace('rr1.c.', 'rr1.fakec.') });
-  assert.equal((await h.sendMessage({ action: 'getStreams' })).response.streams.video, url);
+  const manifest = h.chrome.runtime.getManifest();
+  assert.deepEqual(manifest.host_permissions, ['<all_urls>']);
+  assert.deepEqual(manifest.content_scripts[0].matches, ['https://drive.google.com/*']);
+  const url = 'https://new-cdn.example/media/videoplayback?itag=137';
+  h.listeners.onBeforeRequest({ url, initiator: 'https://youtube.googleapis.com' });
+  await h.sendMessage({ action: 'openVideoTab' });
+  await h.sendMessage({ action: 'downloadVideo' });
+  assert.equal(h.createdTabs[0].url, url);
+  assert.equal(h.downloads[0].url, url);
+});
+
+test('framed playback on a new CDN still uses Drive original mode', async () => {
+  const h = createBackgroundHarness();
+  h.listeners.onBeforeRequest({ method: 'POST', url: 'https://new-cdn.example/videoplayback?ump=1' });
+  const { streams } = (await h.sendMessage({ action: 'getStreams' })).response;
+  assert.equal(streams.originalOnly, true);
+  assert.equal(streams.video, null);
 });
 
 test('switching media IDs in one tab drops old audio before the next filename arrives', async () => {
