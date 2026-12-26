@@ -3,17 +3,16 @@
 > [!WARNING]
 > **Legal Disclaimer:** This tool is provided strictly for educational purposes and personal use. Users are entirely responsible for ensuring they have the legal right to download any content and must comply with Google Drive's Terms of Service. The creator of this repository assumes no liability for how this tool is used, nor any consequences resulting from its use.
 
-Download audio and video streams separately from restricted Google Drive files.
+**Version 1.5.0** · Download [gdrive-video-downloader-v1.5.0.zip](https://github.com/salauddinn/gdrive-video-downloader/releases/download/v1.5.0/gdrive-video-downloader-v1.5.0.zip)
 
 ## Overview
 
-This Chrome extension intercepts video and audio streams from Google Drive and allows you to download them separately. Once downloaded, you can merge them using FFmpeg on your desktop.
+Play a video in Google Drive to see the available download options. For framed playback, **Download original** uses Drive’s own control and requires the owner to allow downloads. When separate tracks are available, you can save them individually and merge them with FFmpeg.
 
 ## Features
 
 - Automatically detects video and audio streams when playing Google Drive videos
-- Downloads video and audio streams separately
-- Visual badge indicator (`ON`) when streams are detected
+- Shows `DRV` for original downloads and `ON` for detected streams
 - Simple one-click download interface
 - Preserves original filenames from Google Drive
 
@@ -23,7 +22,7 @@ The extension observes HTTPS playback requests on Drive, the embedded player and
 
 ## Installation
 
-1. Download or clone this repository
+1. Extract the release ZIP into a permanent folder. For an existing installation, follow the [update steps](INSTALLATION.md#updating-the-extension).
 2. Open Chrome and navigate to `chrome://extensions/`
 3. Enable "Developer mode" using the toggle in the top right
 4. Click "Load unpacked"
@@ -50,8 +49,8 @@ For separate GET streams follow these steps.
 
 1. Click the extension icon in your Chrome toolbar
 2. Wait for the video and audio streams to be detected (green indicators)
-3. Click "Download Video" to download the video stream
-4. Click "Download Audio" to download the audio stream
+3. Click **Download** beside **Video Stream** to download the video stream
+4. Click **Download** beside **Audio Stream** to download the audio stream
 5. Both files will be saved to your Downloads folder
 
 ### Step 3: Merge with FFmpeg

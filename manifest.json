@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Google Drive Downloader",
-  "version": "1.4.0",
-  "description": "Download audio and video streams separately from restricted Google Drive files",
+  "version": "1.5.0",
+  "description": "Download Google Drive videos using Drive’s download control or save separate tracks when available.",
   "permissions": [
     "webRequest",
     "downloads",

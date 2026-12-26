@@ -2,12 +2,12 @@
 
 ## Supported Versions
 
-Only the latest code on the `main` branch (currently `1.4.x`) receives security fixes.
+Only the latest code on the `main` branch (currently `1.5.x`) receives security fixes.
 
 | Version | Supported |
 | ------- | --------- |
-| 1.4.x (`main`) | Yes |
-| < 1.4.0 | No |
+| 1.5.x (`main`) | Yes |
+| < 1.5.0 | No |
 
 ## Reporting a Vulnerability
 

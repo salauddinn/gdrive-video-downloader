@@ -1,6 +1,6 @@
 # Quick Start Guide
 
-Get started with Google Drive Downloader in just a few minutes!
+Download [gdrive-video-downloader-v1.5.0.zip](https://github.com/salauddinn/gdrive-video-downloader/releases/download/v1.5.0/gdrive-video-downloader-v1.5.0.zip) and extract it into a permanent folder.
 
 ## 1. Install the Extension
 
@@ -14,12 +14,11 @@ Get started with Google Drive Downloader in just a few minutes!
 1. Go to Google Drive and open a video
 2. Play the video for 3-5 seconds
 3. Click the extension icon in your toolbar
-4. Wait for green indicators (video and audio detected)
-5. Click "Download Video" button
-6. Click "Download Audio" button
-7. Both files will be in your Downloads folder
+4. With **DRV**, click **Download original** and complete any Drive prompts. This requires an enabled Drive download control.
+5. With **ON**, click **Download** beside each available track.
+6. Check completion in `chrome://downloads/`.
 
-## 3. Merge the Files
+## 3. Merge only if you downloaded separate tracks
 
 Use FFmpeg to combine the video and audio:
 
@@ -36,7 +35,7 @@ Done! You now have the complete video file.
 - Refresh the Google Drive page and try again
 
 **Download button disabled?**
-- Make sure the stream indicator shows green
+- For **DRV**, check that Drive allows downloads. For separate tracks, look for a green indicator.
 - Try clicking "Refresh Status" in the extension
 
 **Files not merging?**
