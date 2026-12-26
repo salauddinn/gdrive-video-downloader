@@ -1,5 +1,6 @@
 // State tracking
 let videoPlayerOpen = false;
+let filenameTimer;
 let detectionEnabled = true;
 
 shouldLog().then(debugMode => {
@@ -199,7 +200,7 @@ async function shouldLog() {
   }
 }
 
-function notifyVideoPlayerOpened() {
+function notifyVideoPlayerOpened(openedAt) {
   try {
     shouldLog().then(debugMode => {
       if (debugMode) {
@@ -225,6 +226,7 @@ function notifyVideoPlayerOpened() {
       try {
         chrome.runtime.sendMessage({
           action: 'updateFilename',
+          openedAt,
           filename: filename
         }, (response) => {
           if (chrome.runtime.lastError) {
@@ -264,6 +266,7 @@ function checkVideoPlayerState() {
     const isPlayerOpen = Boolean((embed || (viewer && videoPlayer)) && viewer?.getAttribute('aria-hidden') !== 'true');
 
     if (isPlayerOpen !== videoPlayerOpen) {
+      clearTimeout(filenameTimer);
       videoPlayerOpen = isPlayerOpen;
 
       if (isPlayerOpen) {
@@ -277,9 +280,10 @@ function checkVideoPlayerState() {
         });
 
         if (detectionEnabled) {
-          setTimeout(() => {
+          const openedAt = Date.now();
+          filenameTimer = setTimeout(() => {
             try {
-              if (videoPlayerOpen && detectionEnabled) notifyVideoPlayerOpened();
+              if (videoPlayerOpen && detectionEnabled) notifyVideoPlayerOpened(openedAt);
             } catch (e) {
               shouldLog().then(debugMode => {
                 if (debugMode) {

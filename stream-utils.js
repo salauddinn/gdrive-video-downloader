@@ -262,6 +262,7 @@
     const segments = parseQuerySegments(query);
     const signedParams = collectSignedParams(segments);
 
+    let mediaId = null;
     let mimeType = null;
     let itag = null;
     let isSabr = false;
@@ -277,6 +278,7 @@
         paramKeys.push(seg.key);
       }
 
+      if (seg.key === 'id' && seg.value && !mediaId) mediaId = seg.value;
       if (seg.key === 'mime' && !mimeType && seg.value) {
         const baseMime = seg.value.split(';')[0].trim().toLowerCase();
         if (baseMime) mimeType = baseMime;
@@ -324,6 +326,7 @@
 
     return {
       isVideoPlayback: true,
+      mediaId,
       kind,
       source,
       mimeType,

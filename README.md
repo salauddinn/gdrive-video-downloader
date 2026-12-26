@@ -162,6 +162,7 @@ The extension now includes extensive console logging:
 ## Known Issues
 
 - The popup keeps one stream pair. Play one video at a time and clear old streams before switching files. A muxed file can already contain audio.
+- To avoid mixing files, a change in playback ID clears the previous tracks. If only one track has an ID, the popup keeps only the latest track.
 - Some previews use POST, framed SABR/UMP data or signed byte ranges. A normal download may fail or save only part of the file. Check duration and playback after Chrome finishes.
 - A new media host outside the manifest requires a permission update. Report the hostname only.
 

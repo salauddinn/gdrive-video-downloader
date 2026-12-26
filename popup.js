@@ -419,17 +419,6 @@ if (elements.debugModeToggle) {
       : 'Debug logging disabled. Only essential logs will be shown.';
 
     showMessage(message, 'success');
-
-    chrome.tabs.query({}, (tabs) => {
-      tabs.forEach(tab => {
-        if (tab.url && tab.url.includes('drive.google.com')) {
-          chrome.tabs.sendMessage(tab.id, {
-            action: 'debugModeChanged',
-            debugMode: newDebugMode
-          }).catch(() => {});
-        }
-      });
-    });
   });
 }
 

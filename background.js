@@ -180,8 +180,10 @@ chrome.webRequest.onBeforeRequest.addListener(
       const current = await getStoredStreams();
       // A Drive tab can switch files before the delayed filename message arrives.
       // Compare playback IDs when available, including for same-named previews.
-      const mediaId = new URL(url).searchParams.get('id');
-      const switchedMedia = mediaId && current.mediaId && current.mediaId !== mediaId;
+      const { mediaId } = classification;
+      // Avoid combining identified and unidentified streams across previews.
+      const switchedMedia = (current.video || current.audio) &&
+        (current.mediaId ?? null) !== mediaId;
       const next = current.tabId === tabId && !switchedMedia
         ? current
         : { ...createEmptyStreams(), tabId };
@@ -191,6 +193,7 @@ chrome.webRequest.onBeforeRequest.addListener(
       if (classification.kind === 'unknown' && next.video && source && source !== 'none') return;
       if (next[kind] === cleaned.url && source === classification.source) return;
 
+      next[kind + 'CapturedAt'] = details.timeStamp ?? Date.now();
       next[kind] = cleaned.url;
       next[kind + 'Ext'] = classification.extension;
       next[kind + 'Source'] = classification.source;
@@ -329,22 +332,32 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     const tabId = sender.tab?.id;
 
     enqueueStreamUpdate((currentData) => {
-      // Preserve streams captured before the first real filename was available.
-      const changedName = safeName !== 'gdrive-video' &&
-        currentData.filename !== 'gdrive-video' && safeName !== currentData.filename;
-      if (currentData.tabId !== tabId || changedName) {
+      if (safeName === 'gdrive-video') return;
+      const changedName = currentData.filename !== 'gdrive-video' && safeName !== currentData.filename;
+      if (currentData.tabId !== tabId) {
         return { updated: true, data: { ...createEmptyStreams(), tabId, filename: safeName } };
       }
-      if (currentData.filename === safeName || safeName === 'gdrive-video') {
-        return { updated: false, data: currentData };
+      if (currentData.filename === safeName) return;
+
+      const next = { ...currentData, filename: safeName };
+      if (changedName) {
+        // The content script waits for Drive's title to render. Retain tracks
+        // that arrived during that wait, even if neither URL has a media ID.
+        const empty = createEmptyStreams();
+        for (const kind of ['video', 'audio']) {
+          if (Number.isFinite(request.openedAt) && next[kind + 'CapturedAt'] >= request.openedAt) continue;
+          for (const key of Object.keys(next)) {
+            if (!key.startsWith(kind)) continue;
+            if (Object.hasOwn(empty, key)) next[key] = empty[key];
+            else delete next[key];
+          }
+        }
+        if (!next.video && !next.audio) return { updated: true, data: { ...empty, tabId, filename: safeName } };
       }
-      return {
-        updated: true,
-        data: { ...currentData, filename: safeName }
-      };
+      return { updated: true, data: next };
     }).then((streams) => {
       setBadgeForStreams(streams);
-      sendResponse({ success: true, filename: safeName });
+      sendResponse({ success: true, filename: streams.filename });
     }).catch((error) => {
       sendResponse({ success: false, error: error.message });
     });

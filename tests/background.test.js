@@ -124,12 +124,12 @@ function createBackgroundHarness() {
   const bgCode = fs.readFileSync(path.join(ROOT, 'background.js'), 'utf8');
   vm.runInContext(bgCode, context, { filename: 'background.js' });
 
-  function sendMessage(msg) {
+  function sendMessage(msg, tabId = 1) {
     return new Promise((resolve) => {
       let responded = false;
       let syncResp;
       let asyncResolved = false;
-      const keepOpen = listeners.onMessage(msg, { tab: { id: 1 } }, (resp) => {
+      const keepOpen = listeners.onMessage(msg, { tab: { id: tabId } }, (resp) => {
         responded = true;
         if (asyncResolved) {
           resolve({ keepOpen: true, response: resp });
@@ -356,4 +356,44 @@ test('a changed known filename clears the previous pair when there is no media I
   h.listeners.onBeforeRequest({ url: 'https://rr.googlevideo.com/videoplayback?itag=140' });
   await h.sendMessage({ action: 'updateFilename', filename: 'second' });
   assert.equal((await h.sendMessage({ action: 'downloadAudio' })).response.success, false);
+});
+
+for (const [previous, incoming, expected] of [
+  ['id=A&', 'id%3DB&', 'B'],
+  ['id=A&', '', null],
+  ['', 'id=B&', 'B']
+]) {
+  test(`changing playback identity from "${previous}" to "${incoming}" drops stale audio`, async () => {
+    const h = createBackgroundHarness();
+    const base = 'https://rr.googlevideo.com/videoplayback?';
+    h.listeners.onBeforeRequest({ url: base + previous + 'itag=140' });
+    h.listeners.onBeforeRequest({ url: base + incoming + 'itag=137' });
+    const { streams } = (await h.sendMessage({ action: 'getStreams' })).response;
+    assert.equal(streams.mediaId ?? null, expected);
+    assert.equal(streams.audio, null);
+    assert.ok(streams.video);
+  });
+}
+
+test('a delayed title retains only tracks captured since the preview opened', async () => {
+  const h = createBackgroundHarness();
+  const base = 'https://rr.googlevideo.com/videoplayback?itag=';
+  await h.sendMessage({ action: 'updateFilename', filename: 'first' });
+  h.listeners.onBeforeRequest({ url: base + '140', timeStamp: 10 });
+  h.listeners.onBeforeRequest({ url: base + '137', timeStamp: 30 });
+  await h.sendMessage({ action: 'updateFilename', filename: 'second', openedAt: 20 });
+  const { streams } = (await h.sendMessage({ action: 'getStreams' })).response;
+  assert.equal(streams.filename, 'second');
+  assert.equal(streams.video, base + '137');
+  assert.equal(streams.audio, null);
+});
+
+test('a fallback title from another tab cannot discard a captured stream', async () => {
+  const h = createBackgroundHarness();
+  const url = 'https://rr.googlevideo.com/videoplayback?id=A&itag=137';
+  h.listeners.onBeforeRequest({ url });
+  await h.sendMessage({ action: 'updateFilename', filename: 'gdrive-video' }, 2);
+  const { streams } = (await h.sendMessage({ action: 'getStreams' })).response;
+  assert.equal(streams.tabId, 1);
+  assert.equal(streams.video, url);
 });
