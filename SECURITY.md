@@ -2,12 +2,12 @@
 
 ## Supported Versions
 
-Only the latest code on the `main` branch (currently `1.5.x`) receives security fixes.
+Only the latest code on the `main` branch (currently `1.6.x`) receives security fixes.
 
 | Version | Supported |
 | ------- | --------- |
-| 1.5.x (`main`) | Yes |
-| < 1.5.0 | No |
+| 1.6.x (`main`) | Yes |
+| < 1.6.0 | No |
 
 ## Reporting a Vulnerability
 
@@ -30,7 +30,7 @@ You can expect a best-effort acknowledgement within a few days, followed by a fi
 
 - **Local-only execution:** This extension runs entirely inside your browser with no external servers, analytics, or telemetry.
 - **Permissions:**
-  - `webRequest` observes HTTPS requests on Drive, the embedded player and Google media hosts listed in the manifest. Capture requires a Drive tab and a path ending in `/videoplayback`.
+  - `webRequest` observes HTTPS requests on Drive, the embedded player and Google media hosts listed in the manifest. It also observes individually approved HTTPS hosts. Only grant access to hosts you trust. Capture requires a Drive tab and a path ending in `/videoplayback`.
   - `downloads`: Saves the selected media stream locally via Chrome's download manager.
   - `storage`: Stores captured stream URLs and user preferences (`debugMode`, `autoDetection`) locally in `chrome.storage.local`.
 - **Token hygiene:** Diagnostic metadata (`lastStreamMeta`) includes host, method, a normalized path, recognized parameter names, MIME type, numeric itag and request flags. It omits signatures and raw URLs. When sharing logs in public issues, always redact full `videoplayback` URLs, cookies, and tokens.

@@ -15,3 +15,11 @@ Run `node --test` with Node.js 22. Tests use synthetic URLs and mocked Chrome AP
 7. On POST/UMP or SABR previews verify the DRV badge and **Download original**. Confirm the file matches the original duration and tracks and seeks near the end. Check that a disabled or missing Drive control and a navigated tab cannot initiate a download.
 
 Report only redacted diagnostics, versions and error codes.
+
+## Drive links and custom hosts (1.6)
+
+1. Use a fresh Chrome profile. Paste a download-enabled Drive file link and press **Download**. Check that one Drive tab opens, the intended file downloads once, and its bytes match a known original.
+2. Reject folders, lookalike domains and non-HTTPS links. Verify that a missing or disabled Drive control cannot trigger a download.
+3. Under **Streaming domains**, try a built-in host and a wildcard. Neither should trigger a prompt. Paste a trusted test URL with a dummy query parameter. Confirm that Chrome requests the exact host only.
+4. Decline access, then approve it on a second attempt. Reopen the popup and verify the host persists without the query. Test **Remove** and **Restore defaults** and check that built-in hosts remain.
+5. Verify that only approved HTTPS playback requests in Drive tabs are captured. Revoke a custom host and check that its cached tracks disappear.

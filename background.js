@@ -5,7 +5,7 @@
 importScripts('stream-utils.js');
 
 const {
-  isVideoPlaybackUrl,
+  isVideoPlaybackUrl, parseDriveLink, isDefaultHost, customOrigins,
   classifyPlaybackStream,
   cleanPlaybackURL,
   sanitizeFilename,
@@ -127,28 +127,44 @@ function setBadgeForStreams(streams) {
 // 2. NETWORK LISTENERS (Captures Video/Audio URLs)
 // ============================================================================
 
-// Restrict both listeners to playback candidates on permitted Google hosts.
-const playbackFilter = {
-  urls: chrome.runtime.getManifest().host_permissions.map(pattern => pattern + 'videoplayback*')
-};
+// Chrome delivers only permitted hosts. Register synchronously so an approved
+// CDN can wake a suspended worker, then check the exact grant before capture.
+const playbackFilter = { urls: ['https://*/*videoplayback*'] };
+const defaultHosts = chrome.runtime.getManifest().host_permissions;
 let lastRequestId = null;
 
-function isAllowedStream(url) {
+async function isAllowedStream(url) {
   if (!isVideoPlaybackUrl(url)) return false;
-  const { protocol, hostname } = new URL(url);
-  return protocol === 'https:' && (
-    hostname === 'drive.google.com' || hostname === 'youtube.googleapis.com' ||
-    /(^|\.)c\.drive\.google\.com$/.test(hostname) ||
-    /(^|\.)(googlevideo|googleusercontent)\.com$/.test(hostname)
-  );
+  const { protocol, hostname, origin, port, username, password } = new URL(url);
+  if (protocol !== 'https:' || port || username || password) return false;
+  if (isDefaultHost(hostname, defaultHosts)) return true;
+  const { origins } = await chrome.permissions.getAll();
+  return customOrigins(origins, defaultHosts).includes(origin + '/*');
 }
+
+chrome.permissions.onRemoved.addListener(() => {
+  enqueueStreamUpdate(async streams => {
+    let changed = false;
+    for (const kind of ['audio', 'video']) {
+      if (streams[kind] && !await isAllowedStream(streams[kind])) {
+        changed = true;
+        for (const key of Object.keys(streams)) {
+          if (key.startsWith(kind)) delete streams[key];
+        }
+        streams[kind] = null;
+      }
+    }
+    return { updated: changed, data: streams };
+  }).then(setBadgeForStreams).catch(() => {});
+});
 
 chrome.webRequest.onBeforeRequest.addListener(
   (details) => {
     const { url, tabId } = details;
-    if (tabId < 0 || details.type === 'main_frame' || !isAllowedStream(url)) return;
+    if (tabId < 0 || details.type === 'main_frame' || !isVideoPlaybackUrl(url)) return;
 
     enqueue(async () => {
+      if (!await isAllowedStream(url)) return;
       // A player iframe can share a CDN with unrelated top-level sites.
       const tab = await chrome.tabs.get(tabId).catch(() => null);
       if (!tab?.url?.startsWith('https://drive.google.com/')) return;
@@ -172,7 +188,7 @@ chrome.webRequest.onBeforeRequest.addListener(
       if (method !== 'GET') runtimeDiagnostics.ignoredNonGetRequests += 1;
       if (method === 'POST' || (method === 'GET' && (classification.isUmp || classification.isSabr))) {
         const current = await getStoredStreams();
-        const fileId = new URL(tab.url).pathname.match(/\/file\/d\/([^/]+)/)?.[1] || null;
+        const fileId = new URL(tab.url).pathname.match(/\/file\/(?:u\/\d+\/)?d\/([^/]+)/)?.[1] || null;
         const sameTab = current.tabId === tabId;
         if (sameTab && current.originalOnly && current.fileId === fileId &&
             current.mediaId === classification.mediaId) return;
@@ -232,7 +248,7 @@ if (chrome.webRequest.onBeforeSendHeaders) {
   try {
     chrome.webRequest.onBeforeSendHeaders.addListener(
       (details) => {
-        if (!details || details.tabId < 0 || details.type === 'main_frame' || !isAllowedStream(details.url)) return;
+        if (!details || details.tabId < 0 || details.type === 'main_frame' || !isVideoPlaybackUrl(details.url)) return;
         const headers = details.requestHeaders || [];
         const hasRangeHeader = headers.some((h) => h && h.name && h.name.toLowerCase() === 'range');
         if (hasRangeHeader) {
@@ -272,7 +288,7 @@ if (chrome.downloads && chrome.downloads.onChanged) {
 // ============================================================================
 
 function handleDownload(kind, sendResponse) {
-  readStreams().then((streams) => {
+  readStreams().then(async (streams) => {
     const streamUrl = kind === 'audio' ? streams.audio : streams.video;
     const streamExt = kind === 'audio' ? streams.audioExt : streams.videoExt;
 
@@ -283,7 +299,7 @@ function handleDownload(kind, sendResponse) {
       return;
     }
 
-    if (!isAllowedStream(streamUrl)) {
+    if (!await isAllowedStream(streamUrl)) {
       const err = `Invalid ${kind} stream URL.`;
       runtimeDiagnostics.lastError = err;
       sendResponse({ success: false, error: err });
@@ -313,14 +329,14 @@ function handleDownload(kind, sendResponse) {
 }
 
 function handleOpenTab(kind, sendResponse) {
-  readStreams().then((streams) => {
+  readStreams().then(async (streams) => {
     const streamUrl = kind === 'audio' ? streams.audio : streams.video;
     if (!streamUrl) {
       sendResponse({ success: false, error: `No ${kind} captured. Play the video first.` });
       return;
     }
 
-    if (!isAllowedStream(streamUrl)) {
+    if (!await isAllowedStream(streamUrl)) {
       sendResponse({ success: false, error: `Invalid ${kind} stream URL.` });
       return;
     }
@@ -339,10 +355,39 @@ function handleOpenTab(kind, sendResponse) {
   });
 }
 
+// The popup closes when Drive opens. Keep the pending request in the worker.
+// Poll readiness only. Never retry a click whose result might have been lost.
+async function downloadDriveLink(link) {
+  const target = parseDriveLink(link);
+  if (!target) throw new Error('Enter a Google Drive file link.');
+  const tab = await chrome.tabs.create({ url: target.url });
+  for (let attempt = 0; attempt < 30; attempt++) {
+    if (!await chrome.tabs.get(tab.id).catch(() => null)) throw new Error('The Drive tab was closed.');
+    const ready = await chrome.tabs.sendMessage(tab.id, {
+      action: 'checkOriginal', fileId: target.fileId
+    }, { frameId: 0 }).catch(() => null);
+    if (ready?.success) {
+      return chrome.tabs.sendMessage(tab.id, {
+        action: 'downloadOriginal', fileId: target.fileId
+      }, { frameId: 0 });
+    }
+    await new Promise(resolve => setTimeout(resolve, 500));
+  }
+  throw new Error('Check the opened Drive tab for sign-in or download permissions.');
+}
+
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (!request || !request.action) {
     sendResponse({ success: false, error: 'Missing action.' });
     return false;
+  }
+
+  if (request.action === 'downloadDriveLink' && sender.url === chrome.runtime.getURL('popup.html')) {
+    downloadDriveLink(request.link).then(sendResponse).catch(() => {
+      runtimeDiagnostics.lastError = 'Could not start the download. Check the opened Drive tab.';
+      sendResponse({ success: false, error: runtimeDiagnostics.lastError });
+    });
+    return true;
   }
 
   // --- ACTION: Update Filename ---

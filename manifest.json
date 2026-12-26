@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Google Drive Downloader",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Download Google Drive videos using Drive’s download control or save separate tracks when available.",
   "permissions": [
     "webRequest",
@@ -15,6 +15,7 @@
     "https://*.googlevideo.com/*",
     "https://*.googleusercontent.com/*"
   ],
+  "optional_host_permissions": ["https://*/*"],
   "background": {
     "service_worker": "background.js"
   },

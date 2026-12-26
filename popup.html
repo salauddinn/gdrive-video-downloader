@@ -13,6 +13,29 @@
     </header>
 
     <main>
+      <section class="link-tools">
+        <form id="drive-form">
+          <label for="drive-link">Download from a Drive link</label>
+          <div class="entry-row">
+            <input id="drive-link" required autocomplete="off" placeholder="Paste a Drive file link">
+            <button class="btn btn-primary">Download</button>
+          </div>
+          <small>Opens Drive to request the original file. Drive must allow downloads.</small>
+          <p id="link-status" role="status"></p>
+        </form>
+        <details id="domains">
+          <summary>Streaming domains</summary>
+          <small>Only add trusted HTTPS hosts. Chrome will request access to that host. Playback must still come from a Drive tab.</small>
+          <form class="entry-row" id="domain-form">
+            <input id="domain" aria-label="Streaming domain" required autocomplete="off" placeholder="Host or streaming URL">
+            <button class="btn btn-secondary">Add domain</button>
+          </form>
+          <p id="domain-status" role="status"></p>
+          <div id="custom-hosts"></div>
+          <button id="reset-hosts" class="btn btn-secondary" disabled>Restore defaults</button>
+          <details><summary>Built-in hosts</summary><div id="default-hosts"></div></details>
+        </details>
+      </section>
       <div class="info-section">
         <div class="info-item">
           <label>Filename:</label>
@@ -200,6 +223,7 @@
     </main>
   </div>
 
+  <script src="stream-utils.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

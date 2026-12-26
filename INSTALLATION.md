@@ -11,7 +11,7 @@ This guide will help you install the Google Drive Downloader Chrome extension.
 
 ### 1. Prepare the Extension
 
-Download [gdrive-video-downloader-v1.5.0.zip](https://github.com/salauddinn/gdrive-video-downloader/releases/download/v1.5.0/gdrive-video-downloader-v1.5.0.zip) and extract it into a permanent folder. Check that the folder contains these files.
+Download [gdrive-video-downloader-v1.6.0.zip](https://github.com/salauddinn/gdrive-video-downloader/releases/download/v1.6.0/gdrive-video-downloader-v1.6.0.zip) and extract it into a permanent folder. Check that the folder contains these files.
 
 - manifest.json
 - stream-utils.js
@@ -86,7 +86,7 @@ These permissions are necessary for the extension to function.
 
 1. Extract the new ZIP and copy its contents into the folder already loaded in Chrome. Replace the previous extension files. If you installed from a Git clone, update that clone instead.
 2. Open `chrome://extensions/` and click **Reload** on Google Drive Downloader.
-3. Confirm the card shows **1.5.0**, then refresh any open Drive tabs.
+3. Confirm the card shows **1.6.0**, then refresh any open Drive tabs.
 
 ## Uninstalling
 

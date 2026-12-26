@@ -255,3 +255,40 @@ test('diagnostics omit untrusted paths, arbitrary keys and malformed MIME values
   const diag = getRedactedDiagnostic('https://rr.googlevideo.com/private/videoplayback?private=1&mime=audio/private');
   assert.doesNotMatch(JSON.stringify(diag), /private/);
 });
+
+test('Drive links keep file identity and resource keys but discard tracking parameters', () => {
+  const { parseDriveLink } = require('../stream-utils.js');
+  for (const path of ['file/d/A_b-1/view', 'file/d/A_b-1/preview', 'open?id=A_b-1']) {
+    const link = 'https://drive.google.com/' + path + (path.includes('?') ? '&' : '?');
+    assert.deepEqual(parseDriveLink(link + 'usp=sharing&resourcekey=0-x#extra'), {
+      fileId: 'A_b-1', url: 'https://drive.google.com/file/d/A_b-1/view?resourcekey=0-x'
+    });
+  }
+  for (const input of ['https://drive.google.com.evil.org/file/d/A/view', 'http://drive.google.com/open?id=abc',
+    'javascript:alert(1)', 'https://drive.google.com/drive/folders/xyz', 'https://drive.google.com/open?id=x%2Fy',
+    'https://user@drive.google.com/file/d/id/view']) assert.equal(parseDriveLink(input), null);
+});
+
+test('custom permissions are exact HTTPS hosts, excluding built-ins and sensitive URL fields', () => {
+  const { hostPattern, customOrigins } = require('../stream-utils.js');
+  const defaults = require('../manifest.json').host_permissions;
+  const grant = 'https://cdn.example.org/*';
+  assert.equal(hostPattern(' CDN.Example.org '), grant);
+  assert.equal(hostPattern('https://cdn.example.org/videoplayback?sig=PRIVATE#fragment'), grant);
+  for (const input of ['*.example.org', 'http://example.org', 'localhost', '192.168.0.1',
+    'https://a:b@example.org', 'https://cdn.example.org:3000', '<all_urls>', '']) {
+    assert.equal(hostPattern(input), null, input);
+  }
+  assert.deepEqual(customOrigins([...defaults, 'https://rr.googlevideo.com/*', 'https://*/*', grant], defaults), [grant]);
+});
+
+test('Drive links keep a numeric account index from the path or authuser', () => {
+  const { parseDriveLink } = require('../stream-utils.js');
+  const view = 'https://drive.google.com/file/d/A_b-1/view';
+  assert.equal(parseDriveLink('https://drive.google.com/file/u/1/d/A_b-1/preview?usp=sharing').url, view + '?authuser=1');
+  assert.equal(parseDriveLink('https://drive.google.com/open?id=A_b-1&authuser=2&resourcekey=0-x').url,
+    view + '?resourcekey=0-x&authuser=2');
+  for (const account of ['me@example.org', '1x', '-1', '123']) {
+    assert.equal(parseDriveLink(view + '?authuser=' + encodeURIComponent(account)).url, view);
+  }
+});

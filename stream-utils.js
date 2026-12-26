@@ -450,7 +450,54 @@
     };
   }
 
+  function parseDriveLink(input) {
+    try {
+      const url = new URL(input.trim());
+      if (url.origin !== 'https://drive.google.com' || url.username || url.password) return null;
+      const path = url.pathname.match(/^\/file\/(?:u\/(\d+)\/)?d\/([\w-]+)(?:\/(?:view|preview|edit))?\/?$/);
+      const fileId = path?.[2] || (url.pathname === '/open' && url.searchParams.get('id'));
+      if (!fileId || !/^[\w-]+$/.test(fileId)) return null;
+      const clean = new URL('https://drive.google.com/file/d/' + fileId + '/view');
+      const key = url.searchParams.get('resourcekey');
+      if (key && /^[\w-]+$/.test(key)) clean.searchParams.set('resourcekey', key);
+      // Keep the signed-in account so Drive does not open the default one.
+      const account = path?.[1] ?? url.searchParams.get('authuser');
+      if (account && /^\d{1,2}$/.test(account)) clean.searchParams.set('authuser', account);
+      return { fileId, url: clean.href };
+    } catch {
+      return null;
+    }
+  }
+
+  function hostPattern(input) {
+    try {
+      const raw = input.trim();
+      if (!raw || /[\\\s]/.test(raw) || raw.startsWith('/')) return null;
+      const url = new URL(raw.includes('://') ? raw : 'https://' + raw);
+      const host = url.hostname;
+      if (url.protocol !== 'https:' || url.username || url.password || url.port ||
+          !host.includes('.') || host.length > 253 || /\.\d+$/.test(host) ||
+          !host.split('.').every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))) return null;
+      return 'https://' + host + '/*';
+    } catch {
+      return null;
+    }
+  }
+
+  function isDefaultHost(host, patterns) {
+    return patterns.some(pattern => {
+      const name = pattern.slice('https://'.length, -2);
+      return name.startsWith('*.') ? host === name.slice(2) || host.endsWith(name.slice(1)) : host === name;
+    });
+  }
+
+  function customOrigins(origins, defaults) {
+    return origins.filter(origin => hostPattern(origin) === origin &&
+      !isDefaultHost(new URL(origin).hostname, defaults));
+  }
+
   return {
+    parseDriveLink, hostPattern, isDefaultHost, customOrigins,
     RANGE_PARAM_NAMES,
     safeDecodeURIComponent,
     isHttpUrl,

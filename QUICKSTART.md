@@ -1,6 +1,6 @@
 # Quick Start Guide
 
-Download [gdrive-video-downloader-v1.5.0.zip](https://github.com/salauddinn/gdrive-video-downloader/releases/download/v1.5.0/gdrive-video-downloader-v1.5.0.zip) and extract it into a permanent folder.
+Download [gdrive-video-downloader-v1.6.0.zip](https://github.com/salauddinn/gdrive-video-downloader/releases/download/v1.6.0/gdrive-video-downloader-v1.6.0.zip) and extract it into a permanent folder.
 
 ## 1. Install the Extension
 

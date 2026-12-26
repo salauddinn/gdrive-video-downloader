@@ -626,3 +626,92 @@ document.addEventListener('DOMContentLoaded', async () => {
     console.log('[Popup] 4. Play a video on Google Drive to see stream capture logs');
   }
 });
+
+const { parseDriveLink, hostPattern, isDefaultHost, customOrigins } = globalThis.GDriveStreamUtils;
+const builtinHosts = chrome.runtime.getManifest().host_permissions;
+const linkStatus = document.getElementById('link-status');
+const domainStatus = document.getElementById('domain-status');
+const resetHosts = document.getElementById('reset-hosts');
+
+document.getElementById('drive-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const input = document.getElementById('drive-link');
+  const target = parseDriveLink(input.value);
+  if (!target) {
+    linkStatus.textContent = 'Paste a drive.google.com file link, not a folder or streaming URL.';
+    return;
+  }
+  input.value = '';
+  linkStatus.textContent = 'Opening Drive…';
+  try {
+    const result = await chrome.runtime.sendMessage({ action: 'downloadDriveLink', link: target.url });
+    linkStatus.textContent = result?.success ? 'Download requested. Check Drive for prompts.' : 'Check the Drive tab for download permissions.';
+  } catch {
+    linkStatus.textContent = 'Unable to start the request. Reload the extension.';
+  }
+});
+
+document.getElementById('default-hosts').textContent = builtinHosts.join('\n');
+async function grantedHosts() {
+  const { origins } = await chrome.permissions.getAll();
+  return customOrigins(origins, builtinHosts);
+}
+
+async function removeHosts(origins) {
+  try {
+    if (!await chrome.permissions.remove({ origins })) throw new Error();
+    domainStatus.textContent = 'Custom access removed.';
+    await renderHosts();
+  } catch {
+    domainStatus.textContent = 'Could not remove access. Check Chrome extension settings.';
+  }
+}
+
+async function renderHosts() {
+  const origins = await grantedHosts();
+  resetHosts.disabled = !origins.length;
+  // Chrome may close the toolbar popup during the prompt. Show grants on reopen.
+  if (origins.length) document.getElementById('domains').open = true;
+  const list = document.getElementById('custom-hosts');
+  list.replaceChildren();
+  for (const origin of origins.sort()) {
+    const row = document.createElement('div');
+    row.className = 'entry-row';
+    const name = document.createElement('span');
+    name.textContent = new URL(origin).hostname;
+    const remove = document.createElement('button');
+    remove.className = 'btn btn-secondary';
+    remove.textContent = 'Remove';
+    remove.addEventListener('click', () => removeHosts([origin]));
+    row.append(name, remove);
+    list.append(row);
+  }
+}
+
+document.getElementById('domain-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const input = document.getElementById('domain');
+  const origin = hostPattern(input.value);
+  input.value = '';
+  if (!origin) {
+    domainStatus.textContent = 'Enter one HTTPS domain without wildcards, credentials or custom ports.';
+    return;
+  }
+  const host = new URL(origin).hostname;
+  if (isDefaultHost(host, builtinHosts)) {
+    domainStatus.textContent = 'Already covered by a built-in host.';
+    return;
+  }
+  try {
+    const granted = await chrome.permissions.request({ origins: [origin] });
+    domainStatus.textContent = granted ? 'Access granted for ' + host : 'Permission declined.';
+    await renderHosts();
+  } catch {
+    domainStatus.textContent = 'Chrome could not grant access to this host.';
+  }
+});
+
+resetHosts.addEventListener('click', async () => removeHosts(await grantedHosts()));
+chrome.permissions.onAdded.addListener(renderHosts);
+chrome.permissions.onRemoved.addListener(renderHosts);
+renderHosts();
