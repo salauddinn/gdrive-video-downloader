@@ -14,24 +14,17 @@ This guide will help you install the Google Drive Downloader Chrome extension.
 First, make sure you have all the required files:
 
 - manifest.json
+- stream-utils.js
 - background.js
 - content.js
 - popup.html
 - popup.js
 - popup.css
-- icons folder with icon files (see icons/README.md)
+- icons folder with icon16.png, icon48.png, and icon128.png (already included)
 
-### 2. Add Icons
+### 2. Verify Icons (Already Included)
 
-Before installing, you need to add three icon files to the `icons` folder:
-
-1. Navigate to the `icons` folder
-2. Add these three PNG files:
-   - icon16.png (16x16 pixels)
-   - icon48.png (48x48 pixels)
-   - icon128.png (128x128 pixels)
-
-See `icons/README.md` for detailed instructions on creating icons.
+The three required PNG icons (`icon16.png`, `icon48.png`, `icon128.png`) are already committed in the `icons/` folder. You only need to replace them if you want custom artwork.
 
 ### 3. Load the Extension in Chrome
 
@@ -63,7 +56,8 @@ To verify the extension is working:
 
 When you first load the extension, Chrome will request the following permissions:
 
-- **Read and change your data on drive.google.com**: To detect and extract stream URLs
+- **Site access** for Drive, youtube.googleapis.com, *.googlevideo.com and *.googleusercontent.com to identify playback requests
+- **Storage** for captured links and preferences
 - **Download files**: To save video and audio files to your computer
 
 These permissions are necessary for the extension to function.

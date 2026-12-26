@@ -48,11 +48,9 @@ Added `cleanFilename()` function that:
 
 ### 3. Comprehensive Error Handling
 
-Added try-catch blocks to ALL functions:
+Added try-catch blocks to the content script functions:
 - `extractFilename()` - Won't crash if selectors fail
-- `checkForVideo()` - Each detection method wrapped in try-catch
-- `addDownloadIndicator()` - Checks if document.body exists
-- `addManualDetectionButton()` - Safe button creation
+- `notifyVideoPlayerOpened()` - Protects ping and filename messaging
 - `checkVideoPlayerState()` - Protected state checks
 - MutationObserver callback - Won't crash on errors
 - Initial checks - Wrapped in try-catch
@@ -94,18 +92,4 @@ To test the fixes:
    [GDrive Content] ✅ Found filename from hidden JSON element (#drive-active-item-info): generative_ai_8th_sept_development_python_with_ai_online_class_on_7_15_am
    ```
 
-## Benefits
-
-1. **No more crashes** - All operations have error boundaries
-2. **Better filename extraction** - Uses Google's own data instead of CSS classes
-3. **Future-proof** - Multiple fallback methods ensure it keeps working
-4. **Better debugging** - Clear console messages show which method worked
-5. **Cleaner filenames** - Proper sanitization and length limiting
-
-## Why This Works Better
-
-- **Google Drive's Hidden JSON** is maintained by Google for their own code - very stable
-- **Aria-labels** are for accessibility and rarely change
-- **Role attributes** are semantic HTML and more stable than CSS classes
-- **Multiple fallbacks** ensure something will always work
-- **Error handling** prevents one failure from breaking everything
+Drive can change its page structure. When extraction fails the extension uses `gdrive-video`.

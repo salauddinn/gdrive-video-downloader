@@ -48,7 +48,7 @@ function extractFilename() {
     if (displayingElement) {
       const ariaLabel = displayingElement.getAttribute('aria-label');
       if (ariaLabel) {
-        const match = ariaLabel.match(/Displaying\s+(.+?)(?:\s+online|\.|$)/);
+        const match = ariaLabel.match(/Displaying\s+(.+?)(?:\s+online|\.{3}|\.(?:mp4|mkv|avi|mov|webm|flv|m4v)(?:\b|$)|$)/i);
         if (match && match[1]) {
           filename = match[1];
           method = 'aria-label (Displaying...)';
@@ -260,7 +260,8 @@ function checkVideoPlayerState() {
     const viewer = document.querySelector('div[role="dialog"][aria-label="Showing viewer."]');
     const videoPlayer = document.querySelector('section[aria-label="Video Player"]');
 
-    const isPlayerOpen = viewer && videoPlayer && viewer.getAttribute('aria-hidden') !== "true";
+    const embed = document.querySelector('iframe[src^="https://youtube.googleapis.com/embed/"]');
+    const isPlayerOpen = Boolean((embed || (viewer && videoPlayer)) && viewer?.getAttribute('aria-hidden') !== 'true');
 
     if (isPlayerOpen !== videoPlayerOpen) {
       videoPlayerOpen = isPlayerOpen;
@@ -278,7 +279,7 @@ function checkVideoPlayerState() {
         if (detectionEnabled) {
           setTimeout(() => {
             try {
-              notifyVideoPlayerOpened();
+              if (videoPlayerOpen && detectionEnabled) notifyVideoPlayerOpened();
             } catch (e) {
               shouldLog().then(debugMode => {
                 if (debugMode) {
@@ -328,6 +329,8 @@ const observer = new MutationObserver(() => {
 if (document.body) {
   observer.observe(document.body, {
     childList: true,
+    attributes: true,
+    attributeFilter: ['aria-hidden', 'src'],
     subtree: true
   });
 } else {
@@ -336,6 +339,8 @@ if (document.body) {
     if (document.body) {
       observer.observe(document.body, {
         childList: true,
+        attributes: true,
+        attributeFilter: ['aria-hidden', 'src'],
         subtree: true
       });
       shouldLog().then(debugMode => {

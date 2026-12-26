@@ -4,11 +4,10 @@ Get started with Google Drive Downloader in just a few minutes!
 
 ## 1. Install the Extension
 
-1. Add icon files to the `icons` folder (see icons/README.md)
-2. Open Chrome and go to `chrome://extensions/`
-3. Enable "Developer mode" (top right)
-4. Click "Load unpacked" and select this folder
-5. Pin the extension to your toolbar
+1. Open Chrome and go to `chrome://extensions/`
+2. Enable "Developer mode" (top right)
+3. Click "Load unpacked" and select this folder (icons are already included in `icons/`)
+4. Pin the extension to your toolbar
 
 ## 2. Download a Video
 
@@ -48,7 +47,7 @@ Done! You now have the complete video file.
 ## Tips
 
 - The extension remembers captured streams between browser sessions
-- You can download from multiple videos before merging
+- Clear streams before switching videos. Some previews provide a single file with audio included.
 - Use descriptive filenames in Google Drive for easier organization
 - Stream URLs expire after some time, download soon after capturing
 

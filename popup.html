@@ -155,6 +155,10 @@
             <span class="debug-label">Last Activity:</span>
             <span id="debug-activity" class="debug-value">-</span>
           </div>
+          <details>
+            <summary>Last playback request (redacted)</summary>
+            <pre id="debug-request" style="white-space: pre-wrap; overflow-wrap: anywhere;"></pre>
+          </details>
           <div class="debug-item" id="debug-error-item" style="display: none;">
             <span class="debug-label">Last Error:</span>
             <span id="debug-error" class="debug-value error-text">-</span>
@@ -185,7 +189,7 @@
           <li>Merge downloaded files using FFmpeg</li>
         </ol>
         <p style="margin-top: 10px; font-size: 12px; color: #666;">
-          URLs are automatically cleaned (removes &range= parameter) for reliable downloads.
+          URLs are automatically cleaned (removes unsigned <code>range</code>, <code>bytestart</code>, and <code>byteend</code> parameters without dropping trailing query parameters).
         </p>
       </div>
     </main>

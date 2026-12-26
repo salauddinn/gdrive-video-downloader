@@ -1,6 +1,6 @@
-# Contributing to g-downloader
+# Contributing to gdrive-video-downloader
 
-First off, thank you for considering contributing to g-downloader! It's people like you that make the open-source community such a great place to learn, inspire, and create.
+First off, thank you for considering contributing to gdrive-video-downloader! It's people like you that make the open-source community such a great place to learn, inspire, and create.
 
 ## Where do I go from here?
 
@@ -11,7 +11,7 @@ If you've noticed a bug or have a feature request, make one! It's generally best
 1. Fork the repository on GitHub.
 2. Clone your fork locally:
    ```bash
-   git clone https://github.com/salauddinn/g-downloader.git
+   git clone https://github.com/YOUR-USERNAME/gdrive-video-downloader.git
    ```
 3. Open Google Chrome and navigate to `chrome://extensions/`.
 4. Enable **Developer mode** in the top right corner.
@@ -22,6 +22,7 @@ If you've noticed a bug or have a feature request, make one! It's generally best
 
 - Create a new branch from `main` for your work.
 - Make your changes! Ensure that your code follows the existing style and conventions.
+- Run `node --test` using Node.js 22.
 - Test your changes locally in Chrome to ensure everything works as expected.
 
 ## Submitting a Pull Request
@@ -33,4 +34,4 @@ If you've noticed a bug or have a feature request, make one! It's generally best
 
 ## License
 
-By contributing to g-downloader, you agree that your contributions will be licensed under its original License.
+By contributing to gdrive-video-downloader, you agree that your contributions will be licensed under its original License.

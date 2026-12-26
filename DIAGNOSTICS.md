@@ -10,7 +10,7 @@ The extension now has comprehensive logging. Follow these steps:
 
 1. **Open Chrome DevTools** (Press F12)
 2. **Go to the Console tab**
-3. **Look for messages starting with `[GDrive Downloader]`, `[GDrive Content]`, or `[Popup]`**
+3. **Look for messages starting with `[GDrive SW]`, `[GDrive Content]`, or `[Popup]`**
 
 ### Step 2: Check Service Worker Status
 
@@ -22,10 +22,7 @@ The extension now has comprehensive logging. Follow these steps:
 
 You should see:
 ```
-[GDrive Downloader] Service worker started at [time]
-[GDrive Downloader] Installing webRequest listener for *.googlevideo.com
-[GDrive Downloader] ✅ webRequest listener installed successfully
-[GDrive Downloader] 🚀 Extension fully initialized and ready!
+[GDrive SW] Service Worker Initialized
 ```
 
 ### Step 3: Use Debug Mode in Extension Popup
@@ -48,9 +45,7 @@ You should see:
 - Buttons remain disabled
 
 **Diagnosis:**
-Open the page console (F12) and check:
-- Is there a video element? Look for: `[GDrive Content] ✅ Video element detected on page!`
-- Did you play the video? Look for: `[GDrive Content] ⚠️ Video is paused. PLAY THE VIDEO to capture streams!`
+Enable Debug Logging and inspect the service worker console for playback requests. A cross-origin iframe can hide the video element from the page script.
 
 **Solution:**
 1. Make sure you're on a Google Drive video page (not just the file list)
@@ -62,8 +57,8 @@ Open the page console (F12) and check:
 
 **Symptoms:**
 - Debug info shows "Total Requests: 0"
-- No notifications appear
-- Service worker console shows no `[GDrive Downloader] Request intercepted` messages
+- Badge does not change to `ON`
+- Service worker console shows no `[GDrive SW] Videoplayback request detected:` messages (with Debug Logging enabled)
 
 **Diagnosis:**
 1. Check if service worker is running:
@@ -83,24 +78,22 @@ Open the page console (F12) and check:
 2. Reload the Google Drive page
 3. Play the video again
 
-### Issue 3: Requests Intercepted but No Streams Captured
+### Issue 3: Requests Intercepted but Download Fails or Stream Is Misclassified
 
 **Symptoms:**
-- Service worker shows: `[GDrive Downloader] Request intercepted`
-- But no `✅ VIDEO STREAM CAPTURED!` or `✅ AUDIO STREAM CAPTURED!`
+- Service worker shows `[GDrive SW] Videoplayback request detected:` (with Debug Logging enabled)
+- Or Debug Info shows a `Last Error` such as `Detected POST videoplayback request`, `SABR`/`UMP` warnings, or `Download interrupted: SERVER_FORBIDDEN`
 
 **Diagnosis:**
-Check the service worker console for messages like:
-```
-[GDrive Downloader] ⚠️ googlevideo.com request detected but no mime type match
-```
-
-This means the extension is monitoring requests, but they don't contain `mime=video` or `mime=audio`.
+Check the Debug Info panel and service worker console for redacted metadata (`host`, `method`, `kind`, `source`, `mimeType`, `itag`, `isSabr`, `isUmp`, `paramKeys`, `hadRangeHeader`):
+- **`method: POST` or `isSabr`/`isUmp: true`**: The player is using a streaming protocol that a plain `GET` via `chrome.downloads.download` cannot replay directly.
+- **`mimeType: null` with a known `itag`**: The extension falls back to `itag` classification to separate video, audio, and muxed streams.
+- **`hadRangeHeader: true`**: The player requested bytes via an HTTP `Range` header rather than only query parameters; plain GET downloads may be rejected depending on server policy.
 
 **Solution:**
-1. This might be a non-video file or a different streaming format
-2. Try a different video file on Google Drive
-3. Make sure the file is actually a video (not a document or image)
+1. Confirm the stream URL is a fresh `GET` request (expired URLs return `SERVER_FORBIDDEN` / `403`).
+2. Try a different video file on Google Drive or open the **Open** button in the popup to check whether Chrome itself receives the media file.
+3. Share only the **redacted** metadata (`host`, `method`, `paramKeys`, `itag`, `mimeType`, `isSabr`, `isUmp`, `hadRangeHeader`) when filing an issue—never paste full signed URLs or cookies.
 
 ### Issue 4: Extension Popup Shows Errors
 
@@ -122,21 +115,20 @@ This means the extension is monitoring requests, but they don't contain `mime=vi
 | Log Message | Meaning |
 |------------|---------|
 | `✅ Content script fully loaded and initialized!` | Content script is running |
-| `✅ Video element detected on page!` | Found a video player |
-| `⚠️ Video is paused. PLAY THE VIDEO to capture streams!` | You need to play the video |
-| `Video is playing - streams should be captured soon` | Video is playing, waiting for network requests |
+| `📹 Video player opened` | Detected a Drive player or embedded player iframe |
 | `✅ Filename updated to: [name]` | Successfully extracted and sent filename |
 
-### Background/Service Worker Logs (`[GDrive Downloader]`)
+### Background/Service Worker Logs (`[GDrive SW]`)
 
 | Log Message | Meaning |
 |------------|---------|
-| `🚀 Extension fully initialized and ready!` | Service worker is ready |
-| `Request intercepted` | Detected a network request to googlevideo.com |
-| `✅ VIDEO STREAM CAPTURED!` | Successfully captured video URL |
-| `✅ AUDIO STREAM CAPTURED!` | Successfully captured audio URL |
-| `⚠️ googlevideo.com request detected but no mime type match` | Request didn't contain video/audio mime type |
-| `Service worker keep-alive ping` | Service worker is still alive (every 20s) |
+| `Service Worker Initialized` | Service worker started and registered listeners |
+| `Videoplayback request detected:` | Observed a `GET` `videoplayback` request (logs redacted metadata only) |
+| `New video stream captured:` | Saved a new video/muxed/fallback stream URL |
+| `New audio stream captured:` | Saved a new audio stream URL |
+| `Detected POST videoplayback request` | Observed a non-GET request that `chrome.downloads.download` cannot replay |
+| `HTTP Range header observed on videoplayback request.` | Browser sent an HTTP `Range` request header |
+| `Download interrupted:` | Chrome reported an interrupted download with its error code |
 
 ### Popup Logs (`[Popup]`)
 
@@ -172,11 +164,10 @@ Follow these steps to test if the extension is working:
    - Watch both consoles (page and service worker)
 
 6. **Expected Results**
-   - Page console: `[GDrive Content] Video is playing`
-   - Service worker console: `[GDrive Downloader] Request intercepted`
-   - Service worker console: `✅ VIDEO STREAM CAPTURED!`
-   - Service worker console: `✅ AUDIO STREAM CAPTURED!`
-   - Notification: "Video Stream Detected"
+   - Page console: `[GDrive Content] 📹 Video player opened` (with Debug Logging enabled)
+   - Service worker console: `[GDrive SW] Videoplayback request detected:`
+   - Service worker console: `[GDrive SW] New video stream captured:` / `[GDrive SW] New audio stream captured:`
+   - Extension icon badge changes to `ON`
 
 7. **Open Extension Popup**
    - Click extension icon
@@ -193,9 +184,8 @@ Follow these steps to test if the extension is working:
 If you've followed all the steps above and it's still not working:
 
 1. **Collect the following information:**
-   - All console logs from service worker
-   - All console logs from Google Drive page
-   - Screenshot of extension popup (with Debug mode open)
+   - Redacted request summary from **Show Debug** and any Chrome download error code
+   - Never post signed URLs, filenames, cookies or complete logs
    - Chrome version: Go to `chrome://version/`
    - Extension manifest version (check manifest.json)
 
